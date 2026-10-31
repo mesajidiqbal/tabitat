@@ -192,6 +192,7 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   dashboard: {
     widgets: WidgetId[];
+    /** Gradient preset name (`auto` follows the effective theme), hex colour or image ref. */
     wallpaper: { kind: "color" | "gradient" | "image"; value: string };
   };
   suspend: { enabled: boolean; afterMinutes: number; whitelist: string[] };
@@ -305,7 +306,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "system",
   dashboard: {
     widgets: ["clock", "search", "quicklinks", "workspaces", "todos"],
-    wallpaper: { kind: "gradient", value: "aurora" },
+    wallpaper: { kind: "gradient", value: "auto" },
   },
   suspend: { enabled: false, afterMinutes: 30, whitelist: [] },
   sessions: { everyMinutes: 5, keep: 10 },

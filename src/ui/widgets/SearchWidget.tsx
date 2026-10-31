@@ -70,16 +70,15 @@ export function SearchWidget(_: WidgetProps) {
 
   return (
     <div class={s.search} data-widget="search">
-      <div class={s.searchBox}>
-        <SearchBox
-          value={query}
-          onInput={setQuery}
-          onKeyDown={onKeyDown}
-          inputRef={input}
-          listId={LIST_ID}
-          activeId={hits.length > 0 ? hitId(selected) : undefined}
-        />
-      </div>
+      <SearchBox
+        value={query}
+        onInput={setQuery}
+        onKeyDown={onKeyDown}
+        inputRef={input}
+        listId={LIST_ID}
+        activeId={hits.length > 0 ? hitId(selected) : undefined}
+        variant="dash"
+      />
       {open && (
         <div class={s.dropdown}>
           {hits.length > 0 && (

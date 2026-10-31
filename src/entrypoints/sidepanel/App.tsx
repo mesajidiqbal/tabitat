@@ -1,10 +1,8 @@
 /**
- * Side panel: same read model and sections as the popup, full height, sticky headers, cards;
- * plus collapsible Todos / Notes / Pomodoro sections (Phase 4).
+ * Side panel: same read model and sections as the popup (workspaces as rows), full height,
+ * sticky headers; plus collapsible Todos / Notes / Pomodoro sections (Phase 4). The dashboard is
+ * one click away in the header; the recovery banner sits below the scroll area.
  */
-import { t } from "@/i18n";
-import { openExtPage } from "@/ui/actions";
-import c from "@/ui/components/controls.module.css";
 import { ErrorBanner } from "@/ui/components/ErrorBanner";
 import { ProgressRow } from "@/ui/components/ProgressRow";
 import { SearchBox } from "@/ui/components/SearchBox";
@@ -28,7 +26,7 @@ export function App() {
   return (
     <div class={s.app}>
       <div class={s.top}>
-        <Header variant="panel" onSearch={ui.focusSearch} />
+        <Header variant="panel" />
         <SearchBox
           value={ui.query}
           onInput={ui.setQuery}
@@ -54,11 +52,6 @@ export function App() {
         )}
       </main>
       <RecoveryBanner />
-      <div class={s.foot}>
-        <button type="button" class={c.link} onClick={() => openExtPage("/dashboard.html")}>
-          {t("dashboardLink")}
-        </button>
-      </div>
       <Toast />
     </div>
   );

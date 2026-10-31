@@ -30,7 +30,7 @@ afterEach(() => {
 describe("Header side panel button", () => {
   it("offers Open while this window has no panel, and opens it synchronously", () => {
     store.sidePanelOpen.value = [9];
-    render(<Header variant="popup" onSearch={() => {}} />);
+    render(<Header variant="popup" />);
     fireEvent.click(screen.getByRole("button", { name: "Open side panel (s)" }));
     expect(open).toHaveBeenCalledExactlyOnceWith({ windowId: 5 });
     expect(send).not.toHaveBeenCalled();
@@ -38,7 +38,7 @@ describe("Header side panel button", () => {
 
   it("offers Close while this window's panel is open and asks the worker to close it", () => {
     store.sidePanelOpen.value = [9, 5];
-    render(<Header variant="popup" onSearch={() => {}} />);
+    render(<Header variant="popup" />);
     expect(screen.queryByRole("button", { name: "Open side panel (s)" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close side panel (s)" }));
     expect(send).toHaveBeenCalledExactlyOnceWith("sidepanel.close", { windowId: 5 });
@@ -73,7 +73,7 @@ describe("Header workspace menu", () => {
       } as DOMRect;
     };
     try {
-      render(<Header variant="popup" onSearch={() => {}} />);
+      render(<Header variant="popup" />);
       fireEvent.click(screen.getByRole("button", { name: /Workspace menu/ }));
       const items = screen.getAllByRole("menuitemradio").map((e) => e.textContent);
       expect(items[0]).toContain("Alpha");
@@ -89,7 +89,7 @@ describe("Header workspace menu", () => {
     store.metas.value = { a: meta("a", "Alpha"), b: meta("b", "Beta") };
     store.index.value = ["a", "b"];
     store.windowId.value = 5;
-    render(<Header variant="popup" onSearch={() => {}} />);
+    render(<Header variant="popup" />);
     fireEvent.click(screen.getByRole("button", { name: /Workspace menu/ }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: /Beta/ }));
     await vi.waitFor(() =>

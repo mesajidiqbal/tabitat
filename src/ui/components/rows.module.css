@@ -40,6 +40,7 @@
   display: flex;
   flex: none;
   align-items: center;
+  min-width: 26px;
 }
 .row[aria-disabled="true"] {
   cursor: progress;
@@ -140,27 +141,49 @@
   background: var(--dot);
 }
 
-/* workspace cards (side panel) */
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--sp-2);
-  padding: var(--sp-1) var(--sp-4) var(--sp-2);
-}
+/*
+ * Workspace cards (dashboard; the column grid is widgets.module.css `.wsGrid`). The accent bar is
+ * an inset top border clipped by the card's radius (`overflow: hidden`; the row menu is
+ * fixed-positioned, so it is not clipped). Title 14 px / 600, meta 12 px muted (C2.8).
+ */
 .card {
   height: auto;
-  min-height: 56px;
+  min-height: 60px;
   align-items: flex-start;
-  padding: var(--sp-3);
+  overflow: hidden;
+  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-4);
   border: 1px solid var(--border);
   border-top: 3px solid var(--dot);
   border-radius: var(--radius);
+  background: var(--bg-elev);
 }
 .card > .cell {
   align-items: flex-start;
 }
 .card .dot {
-  margin-top: 4px;
+  margin-top: 5px;
+}
+.card .title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.card .sub {
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  line-height: 16px;
+}
+.cardCurrent {
+  background: var(--bg-active);
+}
+/* No tabs (and not this window's): decoration and title dimmed; the meta line keeps its
+   contrast (opacity on all text would take --fg-muted below 4.5:1). */
+.emptyCard {
+  border-top-color: color-mix(in srgb, var(--dot) 70%, transparent);
+}
+.emptyCard .dot,
+.emptyCard .title {
+  opacity: 0.7;
 }
 .row.card .actions {
   visibility: visible;
@@ -196,9 +219,11 @@
   border-radius: 3px;
   background: var(--dot);
 }
+/* Tab-group bracket: a real left border (G3.P2), radius off on that side so it reads as a line. */
 .inGroup {
   margin-left: var(--sp-3);
-  box-shadow: inset 2px 0 0 var(--dot);
+  border-left: 2px solid var(--dot);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .kind {

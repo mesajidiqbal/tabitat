@@ -33,3 +33,18 @@
   align-items: center;
   gap: var(--sp-1);
 }
+/* Dashboard top bar: one 40 px field, no margins, on the card surface (UI review C2.5). */
+.dash {
+  margin: 0;
+}
+.dash .input {
+  height: 40px;
+  padding: 0 44px 0 36px;
+  background: var(--bg-elev);
+}
+.dash .icon {
+  left: 12px;
+}
+.dash .end {
+  right: 8px;
+}

@@ -24,7 +24,7 @@ export function App() {
   const searching = ui.query.trim() !== "";
   return (
     <div class={s.app}>
-      <Header variant="popup" onSearch={ui.focusSearch} />
+      <Header variant="popup" />
       <SearchBox
         value={ui.query}
         onInput={ui.setQuery}

@@ -273,7 +273,7 @@ describe("Settings defaults", () => {
     expect(s.theme).toBe("dark");
     expect(s.suspend).toEqual({ ...DEFAULT_SETTINGS.suspend, enabled: true });
     expect(s.dashboard.widgets).toEqual(DEFAULT_SETTINGS.dashboard.widgets);
-    expect(s.dashboard.wallpaper).toEqual({ kind: "color", value: "aurora" });
+    expect(s.dashboard.wallpaper).toEqual({ kind: "color", value: "auto" });
     expect(s.pomodoro).toEqual(DEFAULT_SETTINGS.pomodoro);
     expect(s.rev).toBe(7);
   });

@@ -1,4 +1,4 @@
-/* Dashboard layout (docs/PHASE4.md §4): max 1100 px, centred, 24 px gutters, 1–3 columns. */
+/* Dashboard layout (docs/PHASE4.md §4, UI review): max 1100 px, centred, 24 px gutters, 1–3 columns. */
 .page {
   min-height: 100vh;
   background-attachment: fixed;
@@ -17,48 +17,89 @@
     padding: var(--sp-3) var(--sp-5) var(--sp-5);
   }
 }
-.bar {
-  display: flex;
-  justify-content: flex-end;
+/*
+ * Top bar (UI review C2.3–2.5): clock as text, search centred (max 560 px), Customize as a 32 px
+ * icon button. Named areas, so a hidden clock or search leaves no empty track; below 760 px the
+ * clock and Customize share the first row and the search takes the second.
+ */
+.top {
+  display: grid;
+  grid-template-areas: "clock search gear";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-6);
+}
+.noSearch {
+  grid-template-areas: "clock gear";
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.noClock {
+  grid-template-areas: "search gear";
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.gearOnly {
+  grid-template-areas: ". gear";
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.top > [data-widget="clock"] {
+  grid-area: clock;
+}
+.searchSlot {
+  grid-area: search;
+  justify-self: center;
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+}
+@media (max-width: 759px) {
+  .top {
+    grid-template-areas:
+      "clock gear"
+      "search search";
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--sp-4);
+  }
+  .noClock {
+    grid-template-areas: "search gear";
+  }
+  .noSearch {
+    grid-template-areas: "clock gear";
+  }
+  .gearOnly {
+    grid-template-areas: ". gear";
+  }
+  .searchSlot {
+    max-width: none;
+  }
 }
 .gear {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
-  height: 30px;
-  padding: 0 var(--sp-4);
+  grid-area: gear;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
-  color: var(--fg);
+  background: var(--bg-elev);
+  color: var(--fg-muted);
   cursor: pointer;
-  font-size: var(--fs-sm);
 }
 .gear:hover,
 .gear[aria-expanded="true"] {
-  background: var(--bg-elev);
-}
-.top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: var(--sp-5);
-  align-items: center;
-}
-@media (max-width: 720px) {
-  .top {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  background: var(--bg-hover);
+  color: var(--fg);
 }
 /*
- * Scrim behind the top row over an image or colour wallpaper (Gemini review): a blurred, nearly
- * opaque surface from the theme tokens keeps text >= 4.5:1 whatever the picture (94 % of
- * --bg-elev over pure black / white still clears 4.5:1 for --fg-muted, --fg-subtle and --accent
- * in both themes; the worst case, dark --fg-subtle over white, is 4.77). Solid where
- * backdrop-filter is not supported.
+ * Scrim behind the top bar over any wallpaper but the theme-matched default (an image, a colour
+ * or a fixed gradient can be anything behind the text): a blurred, nearly opaque surface from the
+ * theme tokens keeps text >= 4.5:1 whatever the picture (94 % of --bg-elev over pure black /
+ * white still clears 4.5:1 for --fg-muted, --fg-subtle and --accent in both themes; the worst
+ * case, dark --fg-subtle over white, is 4.77). Solid where backdrop-filter is not supported.
  */
 .scrim {
-  padding: var(--sp-3);
-  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: 12px;
   background: var(--bg-elev);
 }
 @supports (backdrop-filter: blur(1px)) {
@@ -67,26 +108,43 @@
     backdrop-filter: blur(14px) saturate(1.2);
   }
 }
+/* Same height as the search input (40 px): no shift when the chunk arrives. */
 .searchSkeleton {
   height: 40px;
+  border: 1px solid var(--border-input);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg-elev) 70%, transparent);
+  background: var(--bg-elev);
 }
+/*
+ * Widget grid (UI review C2.6): 3 columns from 1040 px with the workspaces card spanning two,
+ * 2 columns from 720 px (workspaces takes the full row), 1 below. Saved order, no dense flow;
+ * cards align to the top. Per-widget min-heights and matching skeletons: widgets.module.css.
+ */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-5);
   align-items: start;
 }
-/* Cards keep at least the skeleton's height, so a card replacing its skeleton never shrinks the
-   row (review C-P3; CLS is measured in Phase 5). */
-.grid > [data-widget] {
-  min-height: 220px;
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid > [data-widget="workspaces"],
+  .grid > [data-skeleton="workspaces"] {
+    grid-column: span 2;
+  }
+}
+@media (min-width: 1040px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .empty {
   padding: var(--sp-5);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
   color: var(--fg-muted);
   text-align: center;
 }

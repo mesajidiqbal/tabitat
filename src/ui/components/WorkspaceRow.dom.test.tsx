@@ -280,3 +280,49 @@ describe("WorkspaceRow bookmarks action", () => {
     });
   }
 });
+
+function One(p: { meta: WorkspaceMeta; active: boolean; elsewhere: boolean; card?: boolean }) {
+  const roving = useRoving(1);
+  return (
+    <div role="grid" aria-label="Workspaces" aria-rowcount={1}>
+      <WorkspaceRow
+        meta={p.meta}
+        item={roving.item(0)}
+        rowIndex={1}
+        active={p.active}
+        elsewhere={p.elsewhere}
+        tabCount={0}
+        disabled={false}
+        card={p.card ?? false}
+      />
+    </div>
+  );
+}
+
+describe("WorkspaceRow names and status (UI review C5.4, C2.8)", () => {
+  const unsorted: WorkspaceMeta = { ...meta("u", ""), kind: "unsorted" };
+  const name = () => rows()[0]?.querySelector('[role="gridcell"]')?.textContent ?? "";
+
+  it("names Unsorted by where it lives: this window, another window, or not open", () => {
+    const { rerender } = render(<One meta={unsorted} active elsewhere={false} />);
+    expect(name()).toMatch(/^Unsorted\b/);
+    expect(name()).not.toMatch(/another window|not open/);
+    rerender(<One meta={unsorted} active={false} elsewhere />);
+    expect(name()).toContain("Unsorted (another window)");
+    rerender(<One meta={unsorted} active={false} elsewhere={false} />);
+    expect(name()).toContain("Unsorted (not open)");
+    expect(name()).not.toContain("another window");
+  });
+
+  it("cards show Current / Other window, and dim an empty card that is not this window's", () => {
+    const named = meta("n", "Named");
+    const { rerender } = render(<One meta={named} active elsewhere={false} card />);
+    expect(name()).toContain("Current");
+    expect(rows()[0]?.className).not.toMatch(/emptyCard/);
+    rerender(<One meta={named} active={false} elsewhere card />);
+    expect(name()).toContain("Other window");
+    rerender(<One meta={named} active={false} elsewhere={false} card />);
+    expect(name()).not.toMatch(/Current|Other window/);
+    expect(rows()[0]?.className).toMatch(/emptyCard/);
+  });
+});

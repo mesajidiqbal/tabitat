@@ -155,18 +155,21 @@ function TodoList({ scope }: { scope: Scope }) {
           ))}
         </ul>
       )}
-      {doneCount > 0 && (
+      {/* The count is always there (C5.5); "Clear done" only once something is done. */}
+      {items.length > 0 && (
         <div class={s.row}>
           <span class={`${s.muted} ${s.grow}`}>
             {plural(items.length - doneCount, "dashTodoLeftOne", "dashTodoLeftMany")}
           </span>
-          <button
-            type="button"
-            class={`${c.btn} ${c.ghost}`}
-            onClick={() => void rec.apply(clearDone)}
-          >
-            {t("dashTodoClearDone")}
-          </button>
+          {doneCount > 0 && (
+            <button
+              type="button"
+              class={`${c.btn} ${c.ghost} ${s.quiet}`}
+              onClick={() => void rec.apply(clearDone)}
+            >
+              {t("dashTodoClearDone")}
+            </button>
+          )}
         </div>
       )}
     </>

@@ -1,4 +1,7 @@
-/** Clock widget: locale time (12/24 h from the locale), date and a greeting by local hour. */
+/**
+ * Clock widget: locale time (12/24 h from the locale), date and a greeting by local hour. Plain
+ * text in the dashboard top bar (no card chrome).
+ */
 import { useEffect, useState } from "preact/hooks";
 import { t } from "@/i18n";
 import type { WidgetProps } from "./Card";
@@ -26,12 +29,12 @@ export function Clock({ compact }: WidgetProps) {
     day: "numeric",
   });
   return (
-    <section class={`${s.card} ${s.clock}`} aria-label={t("dashClock")} data-widget="clock">
+    <section class={s.clock} aria-label={t("dashClock")} data-widget="clock">
       <time class={s.time} dateTime={now.toISOString()}>
         {timeFmt.format(now)}
       </time>
       {!compact && <span class={s.date}>{dateFmt.format(now)}</span>}
-      <span class={s.muted}>{t(greetingKey(now.getHours()))}</span>
+      <span class={s.greeting}>{t(greetingKey(now.getHours()))}</span>
     </section>
   );
 }

@@ -15,7 +15,15 @@ export interface SectionHeaderProps {
 }
 
 export function SectionHeader(p: SectionHeaderProps) {
-  const count = p.count === undefined ? null : <span class={s.count}>({p.count})</span>;
+  // A muted badge; the parentheses stay in the accessible name ("Workspaces (3)") only.
+  const count =
+    p.count === undefined ? null : (
+      <span class={s.count}>
+        <span class="sr-only">(</span>
+        {p.count}
+        <span class="sr-only">)</span>
+      </span>
+    );
   return (
     <div class={`${s.header} ${p.sticky ? s.sticky : ""}`}>
       {/* Focusable by script (tabIndex -1): where focus goes when the section's list empties

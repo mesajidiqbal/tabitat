@@ -28,9 +28,6 @@
   "recoveryAndBackup": {
     "message": "Recovery & backup"
   },
-  "focusSearch": {
-    "message": "Search (/)"
-  },
   "openSidePanel": {
     "message": "Open side panel (s)"
   },
@@ -158,6 +155,12 @@
   },
   "openElsewhere": {
     "message": "other window"
+  },
+  "wsStatusCurrent": {
+    "message": "Current"
+  },
+  "wsStatusOtherWindow": {
+    "message": "Other window"
   },
   "tabsOne": {
     "message": "$COUNT$ tab",
@@ -543,9 +546,6 @@
   "backupBannerOff": {
     "message": "Turn off"
   },
-  "dashboardLink": {
-    "message": "Dashboard"
-  },
   "recoveryTitle": {
     "message": "Recovery & backup"
   },
@@ -927,6 +927,9 @@
   },
   "unsortedOther": {
     "message": "Unsorted (another window)"
+  },
+  "unsortedClosed": {
+    "message": "Unsorted (not open)"
   },
   "unsortedPreview": {
     "message": "$TITLES$ +$COUNT$",
@@ -1478,6 +1481,17 @@
   "dashClock": {
     "message": "Clock"
   },
+  "dashWorkspacesTitle": {
+    "message": "Workspaces ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "dashOtherWindows": {
+    "message": "Other windows"
+  },
   "dashSearch": {
     "message": "Search"
   },
@@ -1549,6 +1563,9 @@
         "content": "$1"
       }
     }
+  },
+  "dashWallpaperAuto": {
+    "message": "Match theme"
   },
   "dashWallpaperColor": {
     "message": "Color $P1$",

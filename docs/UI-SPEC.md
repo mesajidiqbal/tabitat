@@ -19,21 +19,22 @@ through the `send()` RPC), `op` (`op.status`),
 ## Popup (360 × 540)
 ```
 ┌──────────────────────────────────────────┐
-│ ● Work ▾            [⌕] [▯ side] [⚙]     │  header: active workspace (color dot, name), menu ▾ (lists every workspace to switch — named first, then Unsorted, current checked, ones open in another window disabled, max 15 + "All workspaces…" — then New workspace, Dashboard, Recovery & backup; left-aligned and clamped inside the viewport)
+│ ● Work ▾                 [▯ side] [⚙]    │  header (40 px; no search button, the box is right below and `/` focuses it): active workspace (trigger takes the free width, name ellipsizes) (color dot, name), menu ▾ (lists every workspace to switch — named first, then Unsorted, current checked, ones open in another window disabled, max 15 + "All workspaces…" — then New workspace, Dashboard, Recovery & backup; left-aligned and clamped inside the viewport)
 │ ┌──────────────────────────────────────┐ │
 │ │ ⌕ Search tabs, workspaces, links…    │ │  focused on open; ⌘⇧K also opens popup here
 │ └──────────────────────────────────────┘ │
-│ WORKSPACES                        + New  │
+│ Workspaces (3)                    + New  │  section headers: sentence case 12 px / 600 (CSS), count in a muted badge
 │ ● Work            12 tabs  ⟲ 2m   …      │  click = switch; … = open in new window / rename / color / delete
 │ ○ Research         7 tabs                │  (active one has ● and is first)
 │ ○ Personal         3 tabs                │
-│ TABS IN THIS WINDOW (12)   [Suspend others] [Close 2 dupes] │
+│ Tabs in this window (12)                 │
 │ ▸ Group: Docs (3)                        │  tab groups collapsible, group color bar
 │   favicon  Title…                 ✕  ⇩   │  click = activate; ✕ close; ⇩ park → saved links
-│ SAVED LINKS (4)                   + add  │  click = open as tab; ✕ remove (undo toast)
-│ RECENTLY CLOSED (3)                      │
+│ Saved links (4)                   + add  │  click = open as tab; ✕ remove (undo toast)
+│ Recently closed (3)                      │
 ├──────────────────────────────────────────┤
 │ ⚠ Recovery available · Restore…          │  only when recovery:pending or last gen newer than tracked state
+│ Tabitat     [Suspend others] [Close 2 dupes] │  footer 40 px; "Close N dupes" only when N > 0
 └──────────────────────────────────────────┘
 ```
 Behaviour
@@ -68,11 +69,57 @@ Behaviour
 
 ## Side panel (min 320 px wide, full height)
 Same sections as the popup, stacked with sticky section headers and more
-room: workspaces as cards (name, color, tab count, last active), the tab
-list (no drag reorder; the browser owns tab order), saved links with drag from
-the tab list. Header has "Pin" hint removed (native). Opens via toolbar
-button menu, popup button (`sidePanel.open` inside the click handler) or
+room: workspaces as rows (the popup's `WorkspaceRow`, not cards; the list scrolls past
+`min(320px, 35vh)` and the active row is scrolled into view when the panel opens), the tab
+list with host lines (no drag reorder; the browser owns tab order; a tab group's bracket is a
+2 px left border), a toolbar with "Suspend others" and, only when there are any, "Close N dupes",
+saved links with drag from the tab list. The header's grid button opens the dashboard (no footer
+link); the recovery banner sits below the scroll area. Header has "Pin" hint removed (native).
+Opens via toolbar button menu, popup button (`sidePanel.open` inside the click handler) or
 command `toggle-side-panel`.
+
+## Dashboard (`dashboard.html`; the new tab page of the newtab flavor)
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│ 20:07            [⌕ Search tabs, workspaces, links…   /]        [⚙] │  top bar
+│ Saturday 14 November                                                 │
+├──────────────────────┬───────────────────────────────────────────────┤
+│ Quick links    + Add │ Workspaces (3)                          + New │  ≥ 1040 px: 3 columns,
+│  ◯    ◯    ◯         │ ┌──────────┐ ┌──────────┐ ┌──────────┐        │  workspaces spans two
+│ Mail Cal  Docs       │ │● Work   …│ │○ Research│ │○ Trip   …│        │
+│                      │ │Current · │ │4 tabs ·  │ │0 tabs    │        │
+├──────────────────────┼──────────────────┬────────────────────────────┤
+│ Todos  [Global|Work] │ Notes            │ Pomodoro                   │
+└──────────────────────┴──────────────────┴────────────────────────────┘
+```
+- Top bar: `grid-template-columns: auto 1fr auto` (named areas): the clock as text (time 32 px,
+  date 13 px, greeting 12 px; no card), the search (one 40 px input, max 560 px, centred; results
+  dropdown below it) and Customize (32 px icon button, `aria-label` and tooltip "Customize").
+  Below 760 px the clock and Customize share the first row and the search takes the second. A
+  hidden clock or search (Customize toggles) leaves no empty track. Over any wallpaper but the
+  default the bar sits on a scrim of `--bg-elev`.
+- Wallpaper: the default preset is `auto` ("Match theme", first in the picker), resolved at render
+  time from the effective theme (`settings.theme`, or `prefers-color-scheme` for "system"): `mist`
+  in light, `graphite` in dark. Explicit choices (presets, colours, images) are kept as stored.
+- Grid: `repeat(3, minmax(0, 1fr))` from 1040 px with the workspaces card spanning two columns,
+  two columns from 720 px (workspaces takes the full row), one below; saved widget order, no
+  dense flow, cards aligned to the top.
+- Cards: opaque `--bg-elev`, 1 px `--border`, 12 px radius, `--shadow-card`; header 12 × 16 px
+  padding, title in sentence case 13 px / 600; the Global | workspace scope switch is a segmented
+  control on a sunken track. Per-widget min-heights (quick links 140, todos 160, notes 200,
+  pomodoro 140, workspaces 180 px); each lazy card's skeleton has the same height.
+- Workspaces: title "Workspaces (N)"; the body scrolls past 320 px (`overscroll-behavior:
+  contain`; the focused card is scrolled into view). Cards (`minmax(200px, 1fr)`): name 14 px /
+  600, a 12 px muted line with the status ("Current", "Other window"), tab count (or an Unsorted
+  card's tab preview) and last save; the colour bar is clipped by the card radius. Cards with no
+  tabs (not this window's) have the dot, bar and name at 70 % opacity (the meta line keeps its
+  contrast). Workspaces open in another window (named ones and other windows' Unsorted) follow
+  under a 12 px heading "Other windows", as a second grid with its own label and roving tab stop.
+  Unsorted is named "Unsorted" (this window), "Unsorted (another window)" or "Unsorted (not open)".
+- Quick links: `minmax(84px, 1fr)` tiles with a 40 px icon disc and two-line titles; the grid
+  scrolls past 300 px. Todos always show "N left"; "Clear done" (muted, accent on hover) only
+  when something is done. Notes: textarea on `--bg-sunken` with `--border-input`. Pomodoro timer
+  34 px.
 
 ## Recovery page (`recovery.html`, opened in a tab)
 - Section "Interrupted switch" when `recovery:pending`: shows from/to
@@ -130,6 +177,7 @@ inside it →/← move between its buttons, ← on the first button returns to t
 on the last stops. This simplifies the APG "widget mode" (Enter/Escape to enter and leave a cell).
 On the dashboard workspace cards, ←/→ move to the neighbouring card and ↑/↓ to the card above or
 below (the column count comes from the layout); the card menu opens with Shift+F10 or ContextMenu.
+The "Other windows" cards are a second grid (Tab reaches it; arrows stay inside each grid).
 Deleting the last row of a list moves focus to the section heading (or to the search box when the
 list had no heading). The options confirmation is an inline `group`, not a modal dialog: focus goes
 to Cancel and Escape cancels.

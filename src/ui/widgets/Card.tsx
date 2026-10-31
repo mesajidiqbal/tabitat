@@ -47,9 +47,14 @@ export function Card(p: {
   );
 }
 
-/** Fixed-height placeholder while a widget chunk or its record loads (no layout shift). */
-export function Skeleton({ small }: { small?: boolean }) {
-  return <div class={`${s.skeleton} ${small ? s.skeletonSm : ""}`} aria-hidden="true" />;
+/**
+ * Placeholder while a widget chunk or its record loads (no layout shift): `widget` gives a
+ * dashboard card's skeleton that card's min-height (widgets.module.css); `small` is the in-card one.
+ */
+export function Skeleton({ small, widget }: { small?: boolean; widget?: string }) {
+  return (
+    <div class={small ? s.skeletonSm : s.skeleton} data-skeleton={widget} aria-hidden="true" />
+  );
 }
 
 export type ScopeMode = "global" | "workspace";

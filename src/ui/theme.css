@@ -47,6 +47,7 @@
   --mark-bg: #ffe58a;
   --mark-fg: inherit;
   --shadow: 0 4px 16px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.08); /* dashboard cards */
 
   --ws-grey: #5f6368;
   --ws-blue: #1a73e8;
@@ -86,6 +87,7 @@
     --mark-bg: #6b5a12;
     --mark-fg: #fff6d0;
     --shadow: 0 4px 16px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
 
     --ws-grey: #bdc1c6;
     --ws-blue: #8ab4f8;
@@ -125,6 +127,7 @@
   --mark-bg: #6b5a12;
   --mark-fg: #fff6d0;
   --shadow: 0 4px 16px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35);
 
   --ws-grey: #bdc1c6;
   --ws-blue: #8ab4f8;

@@ -1,12 +1,33 @@
 /* Dashboard widget cards (also the side panel's compact sections). Tokens from theme.css. */
+/* Opaque surface on any wallpaper (UI review C2.2): predictable contrast, no blur paint cost. */
 .card {
   display: flex;
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  box-shadow: var(--shadow-card);
+}
+/* Per-widget reservations (C2.11): the dashboard skeletons below use the same heights, so a card
+   replacing its skeleton does not shift the row. Quick links: one row of tiles. */
+.card[data-widget="quicklinks"],
+.skeleton[data-skeleton="quicklinks"],
+.card[data-widget="pomodoro"],
+.skeleton[data-skeleton="pomodoro"] {
+  min-height: 140px;
+}
+.card[data-widget="todos"],
+.skeleton[data-skeleton="todos"] {
+  min-height: 160px;
+}
+.card[data-widget="notes"],
+.skeleton[data-skeleton="notes"] {
+  min-height: 200px;
+}
+.card[data-widget="workspaces"],
+.skeleton[data-skeleton="workspaces"] {
+  min-height: 180px;
 }
 .compact {
   display: flex;
@@ -15,10 +36,11 @@
 }
 .head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-3);
-  min-height: 36px;
-  padding: var(--sp-2) var(--sp-4);
+  min-height: 44px;
+  padding: var(--sp-4) var(--sp-5);
   border-bottom: 1px solid var(--border);
 }
 .compact .head {
@@ -26,31 +48,35 @@
   border-bottom: 0;
   padding: var(--sp-1) var(--sp-4);
 }
+/* Sentence case as written (C2.10): 13 px semibold, no tracking; accessible names unchanged. */
 .title {
   margin-right: auto;
-  color: var(--fg-muted);
-  font-size: var(--fs-xs);
+  color: var(--fg);
+  font-size: var(--fs);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  line-height: 18px;
 }
 .body {
   display: flex;
   flex-direction: column;
   gap: var(--sp-3);
   min-height: 0;
-  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
 }
 .compact .body {
   padding: var(--sp-2) var(--sp-4) var(--sp-3);
 }
 .skeleton {
-  height: 220px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg-sunken) 80%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
 }
+/* Inside a card (or a side panel section) while its record loads. */
 .skeletonSm {
-  height: 120px;
+  height: 80px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
 }
 .muted {
   color: var(--fg-muted);
@@ -66,28 +92,36 @@
   min-width: 0;
 }
 
-/* Scope switch (Global | workspace) */
+/* Scope switch (Global | workspace): a segmented control on a sunken track, no outer box. */
 .seg {
   display: inline-flex;
+  gap: 2px;
   max-width: 60%;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  font-size: var(--fs-xs);
+  min-width: 0;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
+  font-size: var(--fs-sm);
 }
 .seg button {
   max-width: 140px;
+  min-height: 24px;
   overflow: hidden;
-  padding: 2px var(--sp-3);
+  padding: 0 var(--sp-3);
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
+.seg button:hover {
+  color: var(--fg);
+}
 .seg button[aria-pressed="true"] {
-  background: var(--accent-soft);
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 1px var(--border-strong);
   color: var(--fg);
   font-weight: 600;
 }
@@ -137,23 +171,35 @@
 .dragOver {
   box-shadow: inset 0 2px 0 var(--accent);
 }
+/* Secondary footer action ("Clear done"): muted until hovered. */
+.row > .quiet {
+  color: var(--fg-muted);
+}
+.row > .quiet:hover:not(:disabled) {
+  color: var(--accent);
+}
 
 /* Notes */
 .textarea {
   width: 100%;
-  min-height: 180px;
+  min-height: 120px;
   padding: var(--sp-3);
   border: 1px solid var(--border-input);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  border-radius: var(--radius);
+  background: var(--bg-sunken);
   resize: vertical;
   line-height: 1.5;
+}
+.textarea:focus-visible {
+  outline-offset: 0;
+  border-color: var(--focus);
+  background: var(--bg);
 }
 .compact .textarea {
   min-height: 140px;
 }
 .preview {
-  min-height: 180px;
+  min-height: 120px;
   max-height: 420px;
   overflow: auto;
   overflow-wrap: anywhere;
@@ -204,7 +250,7 @@
 
 /* Pomodoro */
 .timer {
-  font-size: 40px;
+  font-size: 34px;
   font-variant-numeric: tabular-nums;
   font-weight: 300;
   line-height: 1.1;
@@ -213,34 +259,36 @@
   font-size: 28px;
 }
 
-/* Clock */
+/* Clock: plain text in the dashboard top bar (no card). Over the theme-matched wallpaper the
+   secondary lines sit on the gradient: a colour between --fg and --fg-muted keeps them >= 6:1 on
+   the light `mist` and dark `graphite` stops alike. */
 .clock {
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
-  padding: var(--sp-4) var(--sp-5);
+  min-width: 0;
+  color: var(--fg);
 }
 .time {
-  font-size: 48px;
-  font-weight: 300;
+  font-size: 32px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  line-height: 1.05;
+  line-height: 1.1;
 }
-.date {
-  color: var(--fg-muted);
-  font-size: 15px;
+.date,
+.greeting {
+  color: color-mix(in srgb, var(--fg) 40%, var(--fg-muted));
+  font-size: 13px;
+  white-space: nowrap;
+}
+.greeting {
+  font-size: var(--fs-sm);
 }
 
-/* Search */
+/* Search: one 40 px input (SearchBox "dash" variant), no wrapper surface. */
 .search {
   position: relative;
-  align-self: center;
   width: 100%;
-}
-.searchBox {
-  border-radius: var(--radius);
-  background: var(--bg-elev);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
 }
 .dropdown {
   position: absolute;
@@ -262,12 +310,16 @@
 }
 
 /* Quick links */
+/* Quick links (C2.12): bounded grid (scrolls past 300 px), two-line titles. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: var(--sp-2);
+  max-height: 300px;
   margin: 0;
-  padding: 0;
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 .tile {
@@ -277,7 +329,7 @@
   align-items: center;
   gap: var(--sp-2);
   min-width: 0;
-  height: 84px;
+  min-height: 84px;
   padding: var(--sp-3) var(--sp-2) var(--sp-2);
   border-radius: var(--radius);
   color: var(--fg);
@@ -288,18 +340,24 @@
 }
 .tileIcon {
   display: grid;
+  flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--bg-sunken);
 }
 .tileTitle {
+  display: -webkit-box;
   max-width: 100%;
   overflow: hidden;
   font-size: var(--fs-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .tileMenu {
   position: absolute;
@@ -330,9 +388,29 @@
   font-size: var(--fs-sm);
 }
 
-/* Workspaces */
+/*
+ * Workspaces (C2.7, C5.1): the body scrolls past 320 px (focus movement keeps the focused card
+ * in view); `.wsGrid` alone owns the card columns (the shared `.cards` rule that used to
+ * override its minimum is gone).
+ */
+.wsScroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  max-height: 320px;
+  margin: calc(-1 * var(--sp-1));
+  padding: var(--sp-1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .wsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--sp-2);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: var(--sp-3);
+}
+.wsGroupHead {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }

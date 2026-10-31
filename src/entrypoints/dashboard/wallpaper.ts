@@ -23,7 +23,17 @@ export const isImageValue = (v: unknown): v is string =>
 export const imageStamp = (v: string): string => STAMP_RE.exec(v)?.[1] ?? "";
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+/** The `auto` preset ("Match theme", the default): `mist` in light, `graphite` in dark. */
+export const AUTO = "auto";
+const AUTO_LIGHT = "mist";
+const AUTO_DARK = "graphite";
+
+/**
+ * Gradient presets in picker order. `auto` is resolved at render time (wallpaperBackground); its
+ * entry here is only the picker swatch (both halves).
+ */
 export const GRADIENTS: Readonly<Record<string, string>> = {
+  [AUTO]: "linear-gradient(135deg, #e0eafc 0%, #cfdef3 50%, #1b1e24 50%, #2a2f3a 100%)",
   aurora: "linear-gradient(135deg, #a8edea 0%, #c3b5f5 50%, #fed6e3 100%)",
   dusk: "linear-gradient(135deg, #2c3e50 0%, #4b6cb7 100%)",
   ocean: "linear-gradient(135deg, #1fa2ff 0%, #12d8fa 50%, #a6ffcb 100%)",
@@ -32,6 +42,7 @@ export const GRADIENTS: Readonly<Record<string, string>> = {
   slate: "linear-gradient(135deg, #232526 0%, #414345 100%)",
   sand: "linear-gradient(135deg, #f6d365 0%, #fda085 100%)",
   mist: "linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%)",
+  graphite: "linear-gradient(135deg, #1b1e24 0%, #2a2f3a 100%)",
 };
 export const SWATCHES: readonly string[] = [
   "#f5f6f8",
@@ -58,14 +69,26 @@ export function sanitizeWallpaper(raw: unknown): Wallpaper {
   return { ...d };
 }
 
-/** CSS `background` for a gradient / colour wallpaper (an image starts on the default). */
-export function wallpaperBackground(wp: Wallpaper): string {
+/** Whether the page renders dark: settings.theme, or the system preference for "system". */
+export const effectiveDark = (theme: Settings["theme"], prefersDark: boolean): boolean =>
+  theme === "dark" || (theme !== "light" && prefersDark);
+
+/**
+ * CSS `background` for a gradient / colour wallpaper (an image starts on the default). `auto`
+ * (and an unknown preset, which falls back to it) resolves from `dark`, the effective theme.
+ */
+export function wallpaperBackground(wp: Wallpaper, dark = false): string {
   if (wp.kind === "color" && HEX.test(wp.value)) return wp.value;
-  const name = Object.hasOwn(GRADIENTS, wp.value)
+  let name = Object.hasOwn(GRADIENTS, wp.value)
     ? wp.value
     : DEFAULT_SETTINGS.dashboard.wallpaper.value;
+  if (name === AUTO) name = dark ? AUTO_DARK : AUTO_LIGHT;
   return GRADIENTS[name] ?? "";
 }
+
+/** Theme-matched wallpaper: the top bar needs no scrim over it (its text is checked on both). */
+export const isAutoWallpaper = (wp: Wallpaper): boolean =>
+  wp.kind === "gradient" && wp.value === AUTO;
 
 /**
  * Orphan check (Gemini review): once settings are loaded, a wallpaper that is not an image means

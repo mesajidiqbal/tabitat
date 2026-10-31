@@ -1,6 +1,6 @@
 // biome-ignore-all lint/a11y/useSemanticElements: ARIA grid of div rows (flex rows and card layouts; no table elements)
 /**
- * Workspace grid row (popup row / side-panel and dashboard card): a primary cell (holds the
+ * Workspace grid row (popup and side panel row / dashboard card): a primary cell (holds the
  * roving tabindex) and an actions cell with the "…" menu. Click or Enter / Space switches; the
  * menu (also Shift+F10 / ContextMenu) opens in a new window, renames (F2), recolours, deletes
  * (Delete). In a list ArrowRight moves to the menu button, ArrowLeft back; cards sit in a
@@ -52,7 +52,14 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
   const menuBtn = useRef<HTMLButtonElement | null>(null);
   const cell = useRef<HTMLDivElement | null>(null);
   const unsorted = meta.kind === "unsorted";
-  const name = !unsorted ? meta.name : p.active ? t("unsorted") : t("unsortedOther");
+  // An Unsorted workspace is named by where it lives: this window, another one, or none (C5.4).
+  const name = !unsorted
+    ? meta.name
+    : p.active
+      ? t("unsorted")
+      : p.elsewhere
+        ? t("unsortedOther")
+        : t("unsortedClosed");
   const update = (patch: { name?: string; color?: WorkspaceMeta["color"] }) =>
     attempt(() => send("workspace.update", { id: meta.id, patch, expectedRev: meta.rev }));
   // The Unsorted workspace of a live window is that window's own tabs: not deletable while open.
@@ -131,7 +138,11 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
   const preview = p.card && unsorted && !p.active;
   const details = [preview ? unsortedDetail(store.wsTabs.value[meta.id]?.tabs, count) : count];
   if (p.savedAt) details.push(relTime(p.savedAt));
-  if (p.elsewhere && p.card) details.push(t("openElsewhere"));
+  // Cards state where the workspace is first (C2.8): "Current" / "Other window".
+  if (p.card && p.active) details.unshift(t("wsStatusCurrent"));
+  else if (p.card && p.elsewhere) details.unshift(t("wsStatusOtherWindow"));
+  /** A card with no tabs (not this window's) is dimmed; its text keeps full contrast. */
+  const empty = p.card && !p.active && p.tabCount === 0;
   const keys = [
     ...(p.shortcut ? [String(p.shortcut)] : []),
     "F2",
@@ -149,7 +160,8 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
       class={[
         s.row,
         p.card && s.card,
-        p.active && !p.card && s.current,
+        p.active && (p.card ? s.cardCurrent : s.current),
+        empty && s.emptyCard,
         over && droppable && s.dropTarget,
       ]
         .filter(Boolean)
@@ -195,7 +207,7 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
           ) : (
             <span class={`${s.title} ${p.active ? s.strong : ""}`}>
               {name}
-              {p.active && <span class="sr-only"> ({t("activeHere")})</span>}
+              {p.active && !p.card && <span class="sr-only"> ({t("activeHere")})</span>}
             </span>
           )}
           {p.card && <span class={s.sub}>{details.join(" · ")}</span>}

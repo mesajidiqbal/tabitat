@@ -1,4 +1,8 @@
-/** Header: active workspace (dot + name) with a ▾ menu, then surface-specific icon buttons. */
+/**
+ * Header: active workspace (dot + name) with a ▾ menu taking the free width, then
+ * surface-specific icon buttons. The popup has no search button: its search box sits right below
+ * and `/` focuses it (C3.P1).
+ */
 
 import type { WorkspaceMeta } from "@/core/model/types";
 import { t } from "@/i18n";
@@ -6,7 +10,7 @@ import { newWorkspaceOpen, openExtPage, switchTo, toggleSidePanel } from "../act
 import { IconButton } from "../components/IconButton";
 import { Menu, type MenuItem } from "../components/Menu";
 import { focusList } from "../hooks/useRoving";
-import { IconChevronDown, IconGrid, IconSearch, IconSettings, IconSidePanel } from "../icons";
+import { IconChevronDown, IconGrid, IconSettings, IconSidePanel } from "../icons";
 import { activeMeta, activeWorkspaceId, owners, sidePanelOpenHere, store } from "../store";
 import { colorVar } from "../theme";
 import s from "./sections.module.css";
@@ -42,7 +46,7 @@ function switchItems(): MenuItem[] {
   return items;
 }
 
-export function Header(p: { variant: "popup" | "panel"; onSearch: () => void }) {
+export function Header(p: { variant: "popup" | "panel" }) {
   const meta = activeMeta.value;
   const name = !meta ? t("noWorkspace") : meta.kind === "unsorted" ? t("unsorted") : meta.name;
   const popup = p.variant === "popup";
@@ -61,6 +65,7 @@ export function Header(p: { variant: "popup" | "panel"; onSearch: () => void }) 
           </>
         }
         align="start"
+        wrapClass={s.headerMenu}
         radioLabel={t("workspaces")}
         items={[
           ...switchItems(),
@@ -73,15 +78,6 @@ export function Header(p: { variant: "popup" | "panel"; onSearch: () => void }) 
           { label: t("recoveryAndBackup"), onSelect: () => openExtPage("/recovery.html") },
         ]}
       />
-      <span class={s.spacer} />
-      {popup && (
-        <IconButton
-          label={t("focusSearch")}
-          icon={<IconSearch />}
-          keyshortcuts="/"
-          onClick={p.onSearch}
-        />
-      )}
       {popup ? (
         <IconButton
           label={sidePanelOpenHere.value ? t("closeSidePanel") : t("openSidePanel")}

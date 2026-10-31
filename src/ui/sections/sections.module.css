@@ -39,6 +39,7 @@
 }
 .banner {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--sp-2);
   padding: var(--sp-2) var(--sp-4);
@@ -57,6 +58,12 @@
 .toolbar {
   padding: var(--sp-2) var(--sp-4);
 }
+/* Side panel workspace rows (C3.S2): bounded, scrolls on its own; the active row is kept in view. */
+.panelList {
+  max-height: min(320px, 35vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .windowActions {
   display: flex;
   align-items: center;
@@ -66,12 +73,21 @@
   display: flex;
   align-items: center;
   gap: var(--sp-1);
-  min-height: 44px;
-  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+  min-height: 40px;
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3);
+}
+/* The workspace switcher takes the free width; its name ellipsizes inside it (C3.P1). */
+.headerMenu {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.headerMenu > button {
+  max-width: 100%;
 }
 .headerName {
+  min-width: 0;
   overflow: hidden;
-  max-width: 200px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -82,7 +98,4 @@
   height: 10px;
   border-radius: 50%;
   background: var(--dot);
-}
-.spacer {
-  flex: 1;
 }

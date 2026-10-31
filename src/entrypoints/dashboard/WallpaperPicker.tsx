@@ -1,5 +1,5 @@
 /**
- * Wallpaper choices: 8 gradient presets, 8 colour swatches, "Upload image…" (≤ 5 MB, decoded
+ * Wallpaper choices: "Match theme" (the default) and 9 gradient presets, 8 colour swatches, "Upload image…" (≤ 5 MB, decoded
  * first, stored in IndexedDB; the setting only names it) and "Remove image". Every setting write
  * goes through settings.update (dashboardPatch) and is checked: a failed write leaves the
  * previous image in place (wallpaper-db.ts). Other dashboards reload the picture from the
@@ -11,7 +11,14 @@ import { t } from "@/i18n";
 import c from "@/ui/components/controls.module.css";
 import s from "./dashboard.module.css";
 import { dashboard, dashboardPatch, updateSettings } from "./settings";
-import { GRADIENTS, imageValue, MAX_IMAGE_BYTES, SWATCHES, type Wallpaper } from "./wallpaper";
+import {
+  AUTO,
+  GRADIENTS,
+  imageValue,
+  MAX_IMAGE_BYTES,
+  SWATCHES,
+  type Wallpaper,
+} from "./wallpaper";
 import { removeImage, replaceImage } from "./wallpaper-db";
 
 const set = (wallpaper: Wallpaper) => updateSettings((cur) => dashboardPatch(cur, { wallpaper }));
@@ -67,18 +74,22 @@ export function WallpaperPicker() {
       <legend>{t("dashWallpaper")}</legend>
       {/* biome-ignore lint/a11y/useSemanticElements: a swatch row inside the fieldset */}
       <div class={s.swatches} role="group" aria-label={t("dashWallpaperGradients")}>
-        {Object.entries(GRADIENTS).map(([name, css], i) => (
-          <button
-            key={name}
-            type="button"
-            class={s.swatch}
-            style={{ background: css }}
-            aria-label={t("dashWallpaperGradient", i + 1)}
-            title={t("dashWallpaperGradient", i + 1)}
-            aria-pressed={chosen("gradient", name)}
-            onClick={() => void set({ kind: "gradient", value: name })}
-          />
-        ))}
+        {Object.entries(GRADIENTS).map(([name, css], i) => {
+          // "Match theme" first, then the fixed presets numbered from 1.
+          const label = name === AUTO ? t("dashWallpaperAuto") : t("dashWallpaperGradient", i);
+          return (
+            <button
+              key={name}
+              type="button"
+              class={s.swatch}
+              style={{ background: css }}
+              aria-label={label}
+              title={label}
+              aria-pressed={chosen("gradient", name)}
+              onClick={() => void set({ kind: "gradient", value: name })}
+            />
+          );
+        })}
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: a swatch row inside the fieldset */}
       <div class={s.swatches} role="group" aria-label={t("dashWallpaperColors")}>

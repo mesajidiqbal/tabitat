@@ -1,7 +1,9 @@
 /**
- * WORKSPACES: inline form and the grid of rows (popup) or cards (side panel; arrows move between
- * cards in two dimensions). When the last row goes, focus moves to the search box.
+ * WORKSPACES: inline form and the grid of rows (popup and side panel; the dashboard widget has
+ * the cards). In the side panel the list scrolls past min(320 px, 35 vh) and the active row is
+ * scrolled into view when the panel opens. When the last row goes, focus moves to the search box.
  */
+import { useEffect, useRef } from "preact/hooks";
 import { t } from "@/i18n";
 import { newWorkspaceOpen } from "../actions";
 import c from "../components/controls.module.css";
@@ -10,7 +12,7 @@ import r from "../components/rows.module.css";
 import { SectionHeader } from "../components/SectionHeader";
 import { WorkspaceForm } from "../components/WorkspaceForm";
 import { WorkspaceRow } from "../components/WorkspaceRow";
-import { focusFirst, gridColumns, useRoving } from "../hooks/useRoving";
+import { focusFirst, useRoving } from "../hooks/useRoving";
 import { IconPlus } from "../icons";
 import { activeWorkspaceId, busy, liveTabCount, owners, store, workspaces } from "../store";
 import s from "./sections.module.css";
@@ -29,8 +31,17 @@ export function WorkspacesSection(p: { variant: "popup" | "panel"; onExitTop?: (
   const roving = useRoving(list.length, {
     ...(p.onExitTop ? { onExitTop: p.onExitTop } : {}),
     onEmpty: p.onExitTop ?? (() => focusFirst("ws-h")),
-    // Side panel cards wrap into columns: arrows move in two dimensions (C3.3).
-    ...(panel ? { columns: () => gridColumns(document.getElementById(WS_LIST_ID)) } : {}),
+  });
+  const grid = useRef<HTMLDivElement>(null);
+  /** Side panel: once the list is first shown, bring the active row into its scroll area. */
+  const shown = useRef(false);
+  const hasActive = list.some((m) => m.id === active);
+  useEffect(() => {
+    if (!panel || shown.current || !hasActive) return;
+    const row = grid.current?.querySelector<HTMLElement>('[role="row"][aria-selected="true"]');
+    if (!row) return;
+    shown.current = true;
+    row.scrollIntoView?.({ block: "nearest" });
   });
   return (
     <section class={s.section} aria-labelledby="ws-h">
@@ -56,7 +67,8 @@ export function WorkspacesSection(p: { variant: "popup" | "panel"; onExitTop?: (
           role="grid"
           aria-labelledby="ws-h"
           aria-rowcount={list.length}
-          class={panel ? r.cards : r.list}
+          ref={grid}
+          class={panel ? `${r.list} ${s.panelList}` : r.list}
         >
           {list.map((m, i) => (
             <WorkspaceRow
@@ -70,7 +82,6 @@ export function WorkspacesSection(p: { variant: "popup" | "panel"; onExitTop?: (
               savedAt={tabs[m.id]?.updatedAt}
               shortcut={i < 9 ? i + 1 : undefined}
               disabled={busy.value}
-              card={panel}
               dropTab
             />
           ))}

@@ -33,6 +33,19 @@ All notable changes to Tabitat are recorded here. The format follows
 - New workspaces start empty by default; a radio choice "Save this window's tabs" moves the window's tabs in instead.
 - Header menu lists every workspace to switch (max 15 plus "All workspaces…") and opens left-aligned, clamped inside the viewport.
 - Popup: the side panel button (and `s`) closes the panel when it is already open.
+- Dashboard layout: one top bar (clock as text, centred search, Customize as an icon button);
+  opaque cards with sentence-case titles; three columns on wide screens with Workspaces spanning
+  two; per-widget heights instead of one fixed height. The Workspaces card shows "Workspaces (N)",
+  scrolls past 320 px, states "Current" / "Other window" and lists workspaces open in other
+  windows under "Other windows"; quick links show two-line titles; the todo count is always shown.
+- Dashboard wallpaper: new default "Match theme" (light or dark gradient following the theme);
+  wallpapers chosen before are kept.
+- Side panel: workspaces as rows (as in the popup) in a bounded list; the footer Dashboard link is
+  gone (the header button stays). Popup and side panel: sentence-case section headers with count
+  badges; "Close N dupes" only appears when there are duplicates; the popup header drops the
+  search button (the box and `/` remain).
+- "Unsorted (not open)" names an Unsorted workspace that no window holds (it used to read
+  "Unsorted (another window)").
 
 ## [1.0.0] - 2026-10-31
 

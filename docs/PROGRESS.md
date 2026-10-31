@@ -6,19 +6,22 @@ Update it at the end of every phase (and at any forced pause).
 ## Current checkpoint
 
 - Phase: **5 done** (tag `phase-5`), version `1.0.0`, **manual QA run on
-  Chrome 157 (2026-11-13/14)**; the QA fixes (side panel toggle, shortcut
+  Chrome 157**; the QA fixes (side panel toggle, shortcut
   fallback, Option+B, import in Options › Data, drag-to-move, header
   workspace menu, empty-by-default workspaces, bookmarks import as tabs,
   save-as-bookmarks folder, permission sync, gear icon) were reviewed by
   Codex and Gemini (`docs/reviews/qa-round-*.md`, triage in
   `docs/reviews/qa-round-triage.md`) and the accepted items fixed.
-- Repository: `https://github.com/mesajidiqbal/tabitat` (public, created
-  2026-11-13); `main` + `phase-*` tags pushed at `abe0d8f`. **Everything
-  after that is local**: the QA and review commits were re-dated to
-  2026-10-31 after `a9abdeb` at the customer's request, so the next push
-  needs `git push --force-with-lease origin main` (the customer decides when).
-- Numbers: 954 unit tests (77 files), 56 Playwright e2e on Chrome 157,
-  budgets green (popup 36.7 KB, total 132.1 KB gz JS).
+- Repository: `https://github.com/mesajidiqbal/tabitat` (public); `main` +
+  `phase-*` tags were pushed once, at the pre-QA commit. **Everything after
+  that is local** and was rebased, so the next push needs
+  `git push --force-with-lease origin main` (the customer decides when).
+- Numbers: 959 unit tests, 56 Playwright e2e on Chrome 157, budgets green
+  (popup 36.9 KB gz JS).
+- UI polish pass after a Codex + Gemini design review (`docs/reviews/
+  ui-review-*.md`, triage in `ui-review-triage.md`): theme-matched default
+  wallpaper, one dashboard top bar, 3/2/1 grid with a capped workspaces card,
+  sentence-case headers, side panel workspace rows; new slate toolbar icon.
 - QA record: `docs/MANUAL-QA.md` results table: Q1–Q9, Q11–Q14, Q16, Q17
   pass; Q10 skipped (no Edge); Q15 (Brave) skipped by the tester for now;
   e2e row filled.

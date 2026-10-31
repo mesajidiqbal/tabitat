@@ -1,6 +1,6 @@
 # Post-QA change set review triage (commits after a9abdeb)
 
-Reviewers: Codex GPT-6 (`qa-round-codex.md`, read-only sandbox at e5c2a73; typecheck, lint,
+Reviewers: Codex GPT-6 (`qa-round-codex.md`, read-only sandbox at the post-QA head; typecheck, lint,
 i18n green there, vitest blocked by EPERM) and Gemini 3.8 Flash High (`qa-round-gemini.md`,
 bundle `qa-round-bundle.txt` = commit list + MANUAL-QA results + ARCHITECTURE §4 + the full
 diff). Every finding re-checked against the source.

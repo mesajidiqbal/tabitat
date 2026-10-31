@@ -17,13 +17,15 @@ export interface SearchBoxProps {
   listId: string;
   activeId?: string | undefined;
   autoFocus?: boolean;
+  /** Dashboard top bar: no outer margins, 40 px input on the card surface. */
+  variant?: "dash";
 }
 
 export function SearchBox(p: SearchBoxProps) {
   const open = p.value.trim() !== "";
   return (
     // biome-ignore lint/a11y/useSemanticElements: <search> is not in Preact's JSX types yet
-    <div class={s.box} role="search">
+    <div class={p.variant === "dash" ? `${s.box} ${s.dash}` : s.box} role="search">
       <span class={s.icon}>
         <IconSearch />
       </span>

@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  effectiveDark,
+  GRADIENTS,
   imageStamp,
   imageValue,
+  isAutoWallpaper,
   isImageValue,
   sanitizeWallpaper,
   shouldDropImageBlob,
+  wallpaperBackground,
 } from "./wallpaper";
 import {
   type BlobStore,
@@ -15,7 +19,7 @@ import {
   TEMP_KEY,
 } from "./wallpaper-db";
 
-const DEFAULT = { kind: "gradient", value: "aurora" };
+const DEFAULT = { kind: "gradient", value: "auto" };
 
 describe("wallpaper setting values", () => {
   it("sanitizeWallpaper keeps image values with and without the #stamp", () => {
@@ -33,6 +37,36 @@ describe("wallpaper setting values", () => {
       kind: "color",
       value: "#12ab34",
     });
+  });
+
+  it("the default is the theme-matched preset; stored presets stay as they are", () => {
+    expect(sanitizeWallpaper(undefined)).toEqual(DEFAULT);
+    expect(sanitizeWallpaper({ kind: "gradient", value: "nope" })).toEqual(DEFAULT);
+    expect(sanitizeWallpaper({ kind: "gradient", value: "aurora" })).toEqual({
+      kind: "gradient",
+      value: "aurora",
+    });
+    expect(Object.keys(GRADIENTS)[0]).toBe("auto");
+  });
+
+  it("auto resolves from the effective theme: mist in light, graphite in dark", () => {
+    const auto = { kind: "gradient" as const, value: "auto" };
+    expect(wallpaperBackground(auto, false)).toBe(GRADIENTS.mist);
+    expect(wallpaperBackground(auto, true)).toBe(GRADIENTS.graphite);
+    // An unknown preset falls back to auto, resolved the same way.
+    expect(wallpaperBackground({ kind: "gradient", value: "gone" }, true)).toBe(GRADIENTS.graphite);
+    // Fixed presets and colours ignore the theme.
+    expect(wallpaperBackground({ kind: "gradient", value: "aurora" }, true)).toBe(GRADIENTS.aurora);
+    expect(wallpaperBackground({ kind: "color", value: "#12ab34" }, true)).toBe("#12ab34");
+    expect(isAutoWallpaper(auto)).toBe(true);
+    expect(isAutoWallpaper({ kind: "gradient", value: "mist" })).toBe(false);
+  });
+
+  it("effectiveDark: an explicit theme wins; system follows prefers-color-scheme", () => {
+    expect(effectiveDark("dark", false)).toBe(true);
+    expect(effectiveDark("light", true)).toBe(false);
+    expect(effectiveDark("system", true)).toBe(true);
+    expect(effectiveDark("system", false)).toBe(false);
   });
 
   it("imageValue / imageStamp / isImageValue round-trip", () => {
