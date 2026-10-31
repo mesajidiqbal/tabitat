@@ -11,14 +11,18 @@ describe("pomodoro machine", () => {
     expect(start(p, NOW)).toEqual({ phase: "work", endsAt: NOW + 25 * MIN, round: 1 });
   });
 
-  it("cycles work -> break -> work … -> longBreak after roundsBeforeLong", () => {
-    let s = start(p, NOW);
-    const seen: string[] = [];
-    for (let i = 0; i < 16; i++) {
-      s = complete(s, p, NOW);
-      seen.push(`${s.phase}:${s.round}`);
-    }
-    expect(seen).toEqual([
+  it("cycles work -> break -> work … -> longBreak and then restarts at round 1", () => {
+    const run = (every: number, steps: number) => {
+      const cfg = { ...p, roundsBeforeLong: every };
+      let s = start(cfg, NOW);
+      const seen: string[] = [];
+      for (let i = 0; i < steps; i++) {
+        s = complete(s, cfg, NOW);
+        seen.push(`${s.phase}:${s.round}`);
+      }
+      return seen;
+    };
+    expect(run(4, 16)).toEqual([
       "break:1",
       "work:2",
       "break:2",
@@ -26,15 +30,23 @@ describe("pomodoro machine", () => {
       "break:3",
       "work:4",
       "longBreak:4",
-      "work:5",
-      "break:5",
-      "work:6",
-      "break:6",
-      "work:7",
-      "break:7",
-      "work:8",
-      "longBreak:8",
-      "work:9",
+      "work:1",
+      "break:1",
+      "work:2",
+      "break:2",
+      "work:3",
+      "break:3",
+      "work:4",
+      "longBreak:4",
+      "work:1",
+    ]);
+    expect(run(1, 6)).toEqual([
+      "longBreak:1",
+      "work:1",
+      "longBreak:1",
+      "work:1",
+      "longBreak:1",
+      "work:1",
     ]);
   });
 
@@ -47,7 +59,7 @@ describe("pomodoro machine", () => {
     expect(complete({ phase: "longBreak", endsAt: 0, round: 4 }, p, later)).toEqual({
       phase: "work",
       endsAt: later + 25 * MIN,
-      round: 5,
+      round: 1,
     });
   });
 

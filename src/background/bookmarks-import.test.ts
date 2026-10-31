@@ -22,6 +22,7 @@ describe("import.bookmarks", () => {
     });
     expect(report).toEqual({
       added: 1,
+      tabs: 0,
       skipped: 2,
       workspaces: [],
       warnings: ["unsupported:1", "duplicates:1"],
@@ -71,6 +72,40 @@ describe("import.bookmarks", () => {
     expect(h.fake.windowIds()).toHaveLength(w0);
     expect(h.fake.calls).not.toContain("tabs.create");
     expect(h.fake.calls).not.toContain("windows.create");
+  });
+
+  it("as tabs: SavedTabs in ws:tabs in bookmark order, empty resources, report.tabs", async () => {
+    const h = await setup();
+    const report = await h.ok("import.bookmarks", {
+      entries: [
+        bm(["Bar"], "https://t1.example/", "T1"),
+        bm(["Bar"], "https://t2.example/"),
+        bm(["Bar"], "https://t1.example"),
+        bm(["Bar"], "edge://flags/"),
+      ],
+      target: { kind: "workspace", name: "Tabs", color: "red", as: "tabs" },
+    });
+    expect(report).toMatchObject({ added: 2, tabs: 2, skipped: 2 });
+    const id = report.workspaces[0] as string;
+    expect(stored<WorkspaceMeta>(h.fake, Keys.wsMeta(id))?.resources).toEqual([]);
+    const tabs = stored<WorkspaceTabs>(h.fake, Keys.wsTabs(id))?.tabs ?? [];
+    expect(tabs.map((t) => [t.url, t.title, t.index])).toEqual([
+      ["https://t1.example/", "T1", 0],
+      ["https://t2.example/", "https://t2.example/", 1],
+    ]);
+    expect(new Set(tabs.map((t) => t.id)).size).toBe(2);
+  });
+
+  it("as links (explicit or absent) keeps saved links and reports tabs 0", async () => {
+    const h = await setup();
+    const report = await h.ok("import.bookmarks", {
+      entries: [bm(["Bar"], "https://l.example/")],
+      target: { kind: "workspacePerFolder", color: "blue", as: "links" },
+    });
+    expect(report.tabs).toBe(0);
+    const id = report.workspaces[0] as string;
+    expect(stored<WorkspaceMeta>(h.fake, Keys.wsMeta(id))?.resources).toHaveLength(1);
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs(id))?.tabs).toEqual([]);
   });
 
   it("one workspace per folder, including root-level links", async () => {

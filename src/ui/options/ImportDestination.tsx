@@ -3,7 +3,7 @@ import { useId } from "preact/hooks";
 import type { Color } from "@/core/model/types";
 import { t } from "@/i18n";
 import { ColorSwatches } from "../components/ColorSwatches";
-import type { DestinationKind } from "./bookmarks-tree";
+import type { DestinationKind, ImportAs } from "./bookmarks-tree";
 import s from "./options.module.css";
 
 export interface ImportDestinationProps {
@@ -13,6 +13,9 @@ export interface ImportDestinationProps {
   onName: (n: string) => void;
   color: Color;
   onColor: (c: Color) => void;
+  /** Workspace destinations: store the bookmarks as tabs or as saved links. */
+  as: ImportAs;
+  onAs: (a: ImportAs) => void;
 }
 
 const OPTIONS: ReadonlyArray<
@@ -26,6 +29,7 @@ const OPTIONS: ReadonlyArray<
 export function ImportDestination(p: ImportDestinationProps) {
   const group = useId();
   const nameId = useId();
+  const asGroup = useId();
   return (
     <>
       <fieldset class={s.radios}>
@@ -47,6 +51,32 @@ export function ImportDestination(p: ImportDestinationProps) {
           </label>
         ))}
       </fieldset>
+      {p.dest !== "quicklinks" && (
+        <fieldset class={s.radios}>
+          <legend>{t("optBmAs")}</legend>
+          <label class={s.toggle}>
+            <input
+              type="radio"
+              name={asGroup}
+              checked={p.as === "tabs"}
+              onChange={() => p.onAs("tabs")}
+            />
+            <span>{t("optBmAsTabs")}</span>
+          </label>
+          <label class={s.toggle}>
+            <input
+              type="radio"
+              name={asGroup}
+              checked={p.as === "links"}
+              onChange={() => p.onAs("links")}
+            />
+            <span>
+              {t("optBmAsLinks")}
+              <span class={s.hint}> {t("optBmAsLinksHint")}</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
       {p.dest === "workspace" && (
         <div class={s.field}>
           <label class={s.label} for={nameId}>

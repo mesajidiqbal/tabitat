@@ -19,7 +19,7 @@ through the `send()` RPC), `op` (`op.status`),
 ## Popup (360 × 540)
 ```
 ┌──────────────────────────────────────────┐
-│ ● Work ▾            [⌕] [▯ side] [⚙]     │  header: active workspace (color dot, name), menu ▾
+│ ● Work ▾            [⌕] [▯ side] [⚙]     │  header: active workspace (color dot, name), menu ▾ (lists every workspace to switch — named first, then Unsorted, current checked, ones open in another window disabled, max 15 + "All workspaces…" — then New workspace, Dashboard, Recovery & backup; left-aligned and clamped inside the viewport)
 │ ┌──────────────────────────────────────┐ │
 │ │ ⌕ Search tabs, workspaces, links…    │ │  focused on open; ⌘⇧K also opens popup here
 │ └──────────────────────────────────────┘ │
@@ -43,8 +43,10 @@ Behaviour
 - Switching shows an inline progress row ("Switching to Research… 8/20")
   driven by `op.status` polling every 100 ms while an op exists; buttons
   disabled during op; errors render inline (busy/conflict text).
-- New workspace: inline form (name, color swatches); default "from this
-  window" with a checkbox "start empty".
+- New workspace: inline form (name, color swatches) with a radio group:
+  "Empty workspace" (default) or "Save this window's tabs" (moves the window's
+  tabs into the new workspace, which becomes active here). The group is hidden
+  when there is no window (dashboard); the workspace is then empty.
 - Delete workspace → immediate, with 8 s undo toast (trash.restore).
 - Keyboard: `/` focuses search, `1–9` switch to nth workspace when search
   is empty, `n` new workspace, `s` open / close side panel (the header button
@@ -78,6 +80,11 @@ command `toggle-side-panel`.
 - Section "Quarantined records" (`corrupt:*`): count + "Download" +
   "Delete".
 - Section "Trash": workspaces/links with restore/purge.
+- Section "Bookmarks import": folder picker, destination (Quick links / One workspace / One
+  workspace per folder); workspace destinations add a radio pair "Open as tabs when the workspace
+  is opened" (default, `as: "tabs"`) / "Keep as saved links"; hidden for Quick links. "Remove
+  bookmarks permission" shows whenever the permission is granted; a hint "Select folders or
+  bookmarks above to import" sits beside the disabled Import button while nothing is selected.
 - Section "Backup and export": JSON backup and bookmarks HTML export.
 - Section "Import backup": the shared `ImportBackup` component
   (`src/ui/sections/ImportBackup.tsx`), the same as in Options › Data.

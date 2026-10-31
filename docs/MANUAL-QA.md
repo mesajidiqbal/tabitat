@@ -35,23 +35,23 @@ number of tests passed and the Chrome version; see `docs/RELEASE.md`.
 
 | Q | Browser / version | Result | Notes |
 |---|---|---|---|
-| Q1 |  |  |  |
-| Q2 |  |  |  |
-| Q3 |  |  |  |
-| Q4 |  |  |  |
-| Q5 |  |  |  |
-| Q6 |  |  |  |
-| Q7 |  |  |  |
-| Q8 |  |  |  |
-| Q9 |  |  |  |
-| Q10 |  |  |  |
+| Q1 | Chrome 157.0.8103.79 | pass |  |
+| Q2 | Chrome 157.0.8103.79 | pass | First press with the worker DevTools window focused did nothing (engine refused the non-normal window); fixed: shortcuts fall back to the last focused normal window; retested with the console focused: switches |
+| Q3 | Chrome 157.0.8103.79 | pass | Initially only opened; fixed: the popup button and `s` toggle (worker publishes `sidepanel:open`); retested |
+| Q4 | Chrome 157.0.8103.79 | pass | Initially only opened; fixed: toggle closes the panel through its port; default key Option+B added; retested |
+| Q5 | Chrome 157.0.8103.79 | pass | Imported a 30-tab QA workspace (merge), worker stopped during the switch; tester reports the expected result |
+| Q6 | Chrome 157.0.8103.79 | pass | Nothing lost; the interrupted switch did not resume by itself after relaunch, the tester continued from the popup (recovery banner not confirmed) |
+| Q7 | Chrome 157.0.8103.79 | pass | Tested by quit and relaunch rather than a 200 ms close (not practical by hand); new URLs present |
+| Q8 | Chrome 157.0.8103.79 | pass |  |
+| Q9 | Chrome 157.0.8103.79 | pass |  |
+| Q10 | — | skip | Edge not installed on the test machine |
 | Q11 |  |  |  |
-| Q12 |  |  |  |
-| Q13 |  |  |  |
+| Q12 | Chrome 157.0.8103.79 | pass | Countdown correct on return, phase changed once; notification not observed by the tester (macOS notification permission for Chrome not checked); the round counter showed 2 / 1 after a long break: fixed (round resets to 1) |
+| Q13 | Chrome 157.0.8103.79 | pass |  |
 | Q14 |  |  |  |
 | Q15 |  |  |  |
 | Q16 |  |  |  |
-| Q17 |  |  |  |
+| Q17 | Chrome 157.0.8103.79 | pass | Also: drop a tab on a workspace row (added during QA) moves the tab there; drop on Saved links saves a link |
 | e2e (local) |  |  | tests passed, Chrome version, commit |
 
 Release sign-off: Tabitat version ____ / flavor ____ / date ____ / tester ____

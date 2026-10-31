@@ -2,7 +2,7 @@
  * Small popover menu (role=menu) for row "…" actions and the header switcher. Fixed-positioned
  * under its trigger (flips up near the bottom), arrows move, Esc closes and refocuses.
  */
-import type { ComponentChildren, Ref } from "preact";
+import { type ComponentChildren, Fragment, type Ref } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import s from "./Menu.module.css";
 
@@ -13,6 +13,10 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   hint?: ComponentChildren;
+  /** Makes the item a menuitemradio with this checked state. */
+  checked?: boolean;
+  /** Draws a separator above the item. */
+  separatorBefore?: boolean;
 }
 
 export interface MenuProps {
@@ -25,6 +29,8 @@ export interface MenuProps {
   triggerRef?: Ref<HTMLButtonElement>;
   tabIndex?: number;
   disabled?: boolean;
+  /** Which trigger edge the popover lines up with (default `end`, right-aligned). */
+  align?: "start" | "end";
   /** Class of the wrapper around trigger + popover (default: inline-flex). */
   wrapClass?: string;
   /** Where focus goes when the menu closes (default: the trigger). */
@@ -34,7 +40,7 @@ export interface MenuProps {
 const ITEMS = '[role^="menuitem"]:not([aria-disabled="true"])';
 
 export function Menu(p: MenuProps) {
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const btn = useRef<HTMLButtonElement | null>(null);
   const pop = useRef<HTMLDivElement>(null);
   const close = (refocus = true) => {
@@ -44,7 +50,9 @@ export function Menu(p: MenuProps) {
   const toggle = () => {
     if (pos) return close();
     const r = btn.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 4, right: Math.max(4, window.innerWidth - r.right) });
+    if (!r) return;
+    if (p.align === "start") setPos({ top: r.bottom + 4, left: Math.max(0, r.left) });
+    else setPos({ top: r.bottom + 4, right: Math.max(4, window.innerWidth - r.right) });
   };
   useLayoutEffect(() => {
     const el = pop.current;
@@ -53,6 +61,13 @@ export function Menu(p: MenuProps) {
     const b = btn.current?.getBoundingClientRect();
     if (b && r.bottom > window.innerHeight - 4)
       el.style.top = `${Math.max(4, b.top - r.height - 4)}px`;
+    // Keep the popover inside the viewport horizontally.
+    const max = Math.max(0, window.innerWidth - r.width - 4);
+    const left = Math.min(Math.max(0, r.left), max);
+    if (left !== r.left) {
+      el.style.right = "auto";
+      el.style.left = `${left}px`;
+    }
     el.querySelector<HTMLElement>(ITEMS)?.focus();
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
@@ -107,27 +122,34 @@ export function Menu(p: MenuProps) {
           role="menu"
           aria-label={p.label}
           class={s.menu}
-          style={{ top: `${pos.top}px`, right: `${pos.right}px` }}
+          style={{
+            top: `${pos.top}px`,
+            ...(pos.left !== undefined ? { left: `${pos.left}px` } : { right: `${pos.right}px` }),
+          }}
           onKeyDown={onKeyDown}
         >
-          {p.items.map((it) => (
-            <button
-              key={it.label}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              aria-disabled={it.disabled ? "true" : undefined}
-              class={`${s.item} ${it.danger ? s.dangerItem : ""}`}
-              onClick={() => {
-                if (it.disabled) return;
-                close();
-                it.onSelect();
-              }}
-            >
-              {it.icon}
-              <span>{it.label}</span>
-              {it.hint}
-            </button>
+          {p.items.map((it, i) => (
+            <Fragment key={`${i}:${it.label}`}>
+              {it.separatorBefore && <div class={s.sep} />}
+              {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is menuitemradio whenever aria-checked is set */}
+              <button
+                type="button"
+                role={it.checked === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={it.checked === undefined ? undefined : it.checked}
+                tabIndex={-1}
+                aria-disabled={it.disabled ? "true" : undefined}
+                class={`${s.item} ${it.danger ? s.dangerItem : ""}`}
+                onClick={() => {
+                  if (it.disabled) return;
+                  close();
+                  it.onSelect();
+                }}
+              >
+                {it.icon}
+                <span>{it.label}</span>
+                {it.hint}
+              </button>
+            </Fragment>
           ))}
           {p.extra && <div class={s.sep} />}
           {p.extra?.(() => close())}

@@ -2,7 +2,8 @@
  * `import.bookmarks` (docs/PHASE3.md §6, worker side): plans with core's planBookmarkImport and
  * writes each import in ONE storage.local.set (atomic: nothing is half-written on failure).
  * Quick links: `quicklinks` with rev + 1 (same record `quicklink.set` writes); caller holds lane
- * `key:quicklinks`. Workspaces: ws:meta (links in `resources`, like `link.add`) + empty ws:tabs +
+ * `key:quicklinks`. Workspaces: ws:meta (links in `resources`, like `link.add`, or with `as: "tabs"` empty resources and the
+ * bookmarks as `SavedTab`s in ws:tabs) +
  * ws:index append; caller holds `key:ws:index` + `key:ws:meta` (like `workspace.create`).
  * Never touches live windows.
  */
@@ -11,6 +12,7 @@ import type {
   QuickLink,
   QuickLinks,
   SavedLink,
+  SavedTab,
   WorkspaceMeta,
   WorkspaceTabs,
 } from "../core/model/types";
@@ -34,6 +36,7 @@ export async function importBookmarks(
   );
   const report: ImportBookmarksReport = {
     added: plan.added,
+    tabs: plan.tabs,
     skipped: plan.skipped,
     workspaces: [],
     warnings: plan.warnings,
@@ -59,13 +62,19 @@ export async function importBookmarks(
   const ids: string[] = [];
   for (const ws of plan.workspaces) {
     const id = ports.newId();
-    const resources: SavedLink[] = ws.links.map((l, order) => ({
-      id: ports.newId(),
-      url: l.url,
-      title: l.title,
-      order,
-      addedAt: now,
-    }));
+    const asTabs = ws.as === "tabs";
+    const tabs: SavedTab[] = asTabs
+      ? ws.links.map((l, index) => ({ id: ports.newId(), url: l.url, title: l.title, index }))
+      : [];
+    const resources: SavedLink[] = asTabs
+      ? []
+      : ws.links.map((l, order) => ({
+          id: ports.newId(),
+          url: l.url,
+          title: l.title,
+          order,
+          addedAt: now,
+        }));
     writes[Keys.wsMeta(id)] = {
       id,
       name: ws.name,
@@ -76,7 +85,7 @@ export async function importBookmarks(
       updatedAt: now,
       rev: 1,
     } satisfies WorkspaceMeta;
-    writes[Keys.wsTabs(id)] = { tabs: [], updatedAt: now, rev: 1 } satisfies WorkspaceTabs;
+    writes[Keys.wsTabs(id)] = { tabs, updatedAt: now, rev: 1 } satisfies WorkspaceTabs;
     ids.push(id);
   }
   writes[Keys.wsIndex] = [...(await repo.getWorkspaceIndex()), ...ids];

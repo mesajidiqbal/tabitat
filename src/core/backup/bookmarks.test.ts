@@ -96,6 +96,7 @@ describe("planBookmarkImport", () => {
     expect(plan).toEqual({
       quickLinks: [],
       workspaces: [],
+      tabs: 0,
       added: 0,
       skipped: 1,
       warnings: ["unsupported:1"],
@@ -197,5 +198,44 @@ describe("planBookmarkImport", () => {
     const plan = planBookmarkImport(entries, { kind: "workspacePerFolder" }, none);
     expect(plan.skipped).toBe(1 + LIMITS.importEntries - LIMITS.linksPerWorkspace);
     expect(plan.warnings).toContain("entries_limit:1");
+  });
+
+  it("workspace as tabs: same dedupe and cap, counted in tabs, as=links default", () => {
+    const entries = Array.from({ length: LIMITS.linksPerWorkspace + 3 }, (_, i) =>
+      bm(["Bar"], `https://t.example/${i}`),
+    );
+    entries.push(bm(["Bar"], "https://t.example/0/"));
+    const plan = planBookmarkImport(entries, { kind: "workspace", name: "W", as: "tabs" }, none);
+    expect(plan.workspaces[0]).toMatchObject({ as: "tabs" });
+    expect(plan.workspaces[0]?.links).toHaveLength(LIMITS.linksPerWorkspace);
+    expect(plan).toMatchObject({ added: LIMITS.linksPerWorkspace, tabs: LIMITS.linksPerWorkspace });
+    expect(plan.warnings).toEqual(["duplicates:1", "links_limit:3"]);
+    const links = planBookmarkImport(
+      [bm(["Bar"], "https://a.example/")],
+      { kind: "workspace", name: "W" },
+      none,
+    );
+    expect(links).toMatchObject({ added: 1, tabs: 0 });
+    expect(links.workspaces[0]?.as).toBe("links");
+  });
+
+  it("per folder as tabs: same-named folders merge, order kept, no duplicates", () => {
+    const plan = planBookmarkImport(
+      [
+        bm(["Bar", "Dev"], "https://1.example/"),
+        bm(["Bar", "Dev"], "https://2.example/"),
+        bm(["Bar", "Dev"], "https://1.example/"),
+        bm(["Bar", "Dev"], "https://3.example/"),
+      ],
+      { kind: "workspacePerFolder", root: ["Bar"], as: "tabs" },
+      none,
+    );
+    expect(plan.workspaces).toHaveLength(1);
+    expect(plan.workspaces[0]?.links.map((l) => l.url)).toEqual([
+      "https://1.example/",
+      "https://2.example/",
+      "https://3.example/",
+    ]);
+    expect(plan).toMatchObject({ added: 3, tabs: 3, skipped: 1 });
   });
 });

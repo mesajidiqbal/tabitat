@@ -209,6 +209,9 @@ export function suggestedWorkspaceName(
   return topSelected(tree, selection)[0]?.title || fallback;
 }
 
+/** How workspace destinations store the bookmarks (`ImportTarget.as`). */
+export type ImportAs = "tabs" | "links";
+
 export type DestinationKind = "quicklinks" | "workspace" | "workspacePerFolder";
 
 /** RPC schema limits of `import.bookmarks` entries (src/messaging/schemas.ts). */
@@ -254,16 +257,29 @@ export interface ImportCall {
 export function importCalls(
   tree: readonly FolderNode[],
   selection: ReadonlySet<string>,
-  opts: { dest: DestinationKind; name: string; color: Color; fallbackName: string },
+  opts: {
+    dest: DestinationKind;
+    name: string;
+    color: Color;
+    fallbackName: string;
+    /** Workspace destinations only; omitted = the wire default (links). */
+    as?: ImportAs;
+  },
 ): { calls: ImportCall[]; shortened: number; droppedFolders: number } {
   const all = normalizeEntries(collectSelection(tree, selection).entries);
   const { entries, shortened } = all;
   if (entries.length === 0) return { calls: [], shortened, droppedFolders: 0 };
+  const asOf = opts.as ? { as: opts.as } : {};
   if (opts.dest === "quicklinks") {
     return { calls: [{ entries, target: { kind: "quicklinks" } }], shortened, droppedFolders: 0 };
   }
   if (opts.dest === "workspace") {
-    const target: ImportTarget = { kind: "workspace", name: opts.name.trim(), color: opts.color };
+    const target: ImportTarget = {
+      kind: "workspace",
+      name: opts.name.trim(),
+      color: opts.color,
+      ...asOf,
+    };
     return { calls: [{ entries, target }], shortened, droppedFolders: 0 };
   }
   const tops = topSelected(tree, selection);
@@ -273,6 +289,7 @@ export function importCalls(
       kind: "workspacePerFolder",
       color: opts.color,
       root: fitPath(only.path),
+      ...asOf,
     };
     return { calls: [{ entries, target }], shortened, droppedFolders: 0 };
   }
@@ -286,7 +303,7 @@ export function importCalls(
     budget -= under.length;
     if (under.length === 0) continue;
     const name = top.title.slice(0, ENTRY_LIMITS.name).trim() || opts.fallbackName;
-    calls.push({ entries: under, target: { kind: "workspace", name, color: opts.color } });
+    calls.push({ entries: under, target: { kind: "workspace", name, color: opts.color, ...asOf } });
   }
   return {
     calls,

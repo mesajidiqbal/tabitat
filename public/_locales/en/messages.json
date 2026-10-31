@@ -122,7 +122,7 @@
     "message": "Orange"
   },
   "startEmpty": {
-    "message": "Start empty"
+    "message": "Empty workspace"
   },
   "cancel": {
     "message": "Cancel"
@@ -928,7 +928,7 @@
     }
   },
   "startEmptyHint": {
-    "message": "Create an empty workspace and keep this window's tabs where they are"
+    "message": "Keep this window's tabs where they are"
   },
   "optTitle": {
     "message": "Tabitat settings"
@@ -1184,7 +1184,7 @@
     "message": "Not set"
   },
   "optBmLead": {
-    "message": "Import bookmarks as quick links or as saved links in workspaces. Tabitat asks for the bookmarks permission only when you choose bookmarks, and you can remove it afterwards."
+    "message": "Import bookmarks as quick links or as tabs or saved links in workspaces. Tabitat asks for the bookmarks permission only when you choose bookmarks, and you can remove it afterwards."
   },
   "optBmChoose": {
     "message": "Choose bookmarks…"
@@ -1285,6 +1285,32 @@
         "content": "$2"
       }
     }
+  },
+  "optBmResultTabs": {
+    "message": "Imported $P1$ tabs, skipped $P2$.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      },
+      "p2": {
+        "content": "$2"
+      }
+    }
+  },
+  "optBmSelectHint": {
+    "message": "Select folders or bookmarks above to import"
+  },
+  "optBmAs": {
+    "message": "Save in the workspace as"
+  },
+  "optBmAsTabs": {
+    "message": "Open as tabs when the workspace is opened"
+  },
+  "optBmAsLinks": {
+    "message": "Keep as saved links"
+  },
+  "optBmAsLinksHint": {
+    "message": "Links sit in the Saved links section and open on demand."
   },
   "optBmRemovePerm": {
     "message": "Remove bookmarks permission"
@@ -1933,5 +1959,17 @@
   },
   "onbShowTour": {
     "message": "Show the welcome tour"
+  },
+  "newWorkspaceContents": {
+    "message": "New workspace contents"
+  },
+  "saveWindowTabs": {
+    "message": "Save this window's tabs"
+  },
+  "saveWindowTabsHint": {
+    "message": "The window's tabs move into the new workspace and it becomes active here"
+  },
+  "allWorkspaces": {
+    "message": "All workspaces…"
   }
 }

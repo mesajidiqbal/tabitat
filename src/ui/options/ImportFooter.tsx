@@ -13,8 +13,8 @@ export interface ImportFooterProps {
   shortened: number;
   canImport: boolean;
   busy: boolean;
-  /** An import succeeded: offer to remove the permission. */
-  imported: boolean;
+  /** The bookmarks permission is currently granted: offer to remove it. */
+  granted: boolean;
   onImport: () => void;
   onRemovePermission: () => void;
 }
@@ -52,7 +52,10 @@ export function ImportFooter(p: ImportFooterProps) {
         >
           {p.busy ? t("optBmImporting") : t("optBmImport")}
         </button>
-        {p.imported && (
+        {!p.busy && collected.entries.length === 0 && (
+          <span class={s.hint}>{t("optBmSelectHint")}</span>
+        )}
+        {p.granted && (
           <button type="button" class={c.link} onClick={p.onRemovePermission}>
             {t("optBmRemovePerm")}
           </button>

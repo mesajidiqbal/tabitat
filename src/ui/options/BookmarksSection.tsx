@@ -18,6 +18,7 @@ import {
   type DestinationKind,
   defaultExpanded,
   type FolderNode,
+  type ImportAs,
   importCalls,
   previewImport,
   setFolderChecked,
@@ -53,7 +54,8 @@ export function BookmarksSection() {
   const [line, setLine] = useState<Line>(null);
   const [warnings, setWarnings] = useState<string[][]>([]);
   const [busy, setBusy] = useState(false);
-  const [imported, setImported] = useState(false);
+  const [as, setAs] = useState<ImportAs>("tabs");
+  const [granted, setGranted] = useState(false);
 
   const fail = (e: unknown) => {
     const err = errorLine(e);
@@ -63,6 +65,7 @@ export function BookmarksSection() {
     if (!bookmarksApiAvailable()) return setLine({ ok: false, text: t("optBmUnavailable") });
     try {
       const folders = await loadFolders();
+      setGranted(true);
       setTree(folders);
       setExpanded(defaultExpanded(folders));
       setSelection(new Set());
@@ -87,6 +90,7 @@ export function BookmarksSection() {
       return fail(e);
     }
     if (!ok) return setLine({ ok: false, text: t("optBmDenied") });
+    setGranted(true);
     await open();
   };
 
@@ -94,8 +98,8 @@ export function BookmarksSection() {
   const fallbackName = t("optBmImportedName");
   const name = typedName ?? suggestedWorkspaceName(tree ?? [], selection, fallbackName);
   const plan = useMemo(
-    () => importCalls(tree ?? [], selection, { dest, name, color, fallbackName }),
-    [tree, selection, dest, name, color, fallbackName],
+    () => importCalls(tree ?? [], selection, { dest, name, color, fallbackName, as }),
+    [tree, selection, dest, name, color, fallbackName, as],
   );
   const preview = useMemo(
     () => previewImport(plan.calls, collected.entries.length, existing, plan.droppedFolders),
@@ -108,6 +112,7 @@ export function BookmarksSection() {
     setLine(null);
     setWarnings([]);
     let added = 0;
+    let tabs = 0;
     let skipped = collected.entries.length;
     const got: string[][] = [];
     if (plan.droppedFolders > 0) got.push([`workspaces_limit:${plan.droppedFolders}`]);
@@ -115,14 +120,16 @@ export function BookmarksSection() {
       for (const call of plan.calls) {
         const r = await send("import.bookmarks", call);
         added += r.added;
+        tabs += r.tabs ?? 0;
         got.push(r.warnings);
       }
       skipped = Math.max(0, skipped - added);
-      setLine({ ok: true, text: t("optBmResult", [added, skipped]) });
-      setImported(true);
+      setLine({
+        ok: true,
+        text: t(tabs > 0 ? "optBmResultTabs" : "optBmResult", [added, skipped]),
+      });
     } catch (e) {
       fail(e);
-      if (added > 0) setImported(true);
     }
     setWarnings(got);
     setBusy(false);
@@ -131,7 +138,7 @@ export function BookmarksSection() {
     try {
       await removeBookmarksPermission();
       setTree(null);
-      setImported(false);
+      setGranted(false);
       setWarnings([]);
       setLine({ ok: true, text: t("optBmPermRemoved") });
     } catch (e) {
@@ -174,6 +181,8 @@ export function BookmarksSection() {
               onName={setTypedName}
               color={color}
               onColor={setColor}
+              as={as}
+              onAs={setAs}
             />
             <ImportFooter
               collected={collected}
@@ -181,7 +190,7 @@ export function BookmarksSection() {
               shortened={plan.shortened}
               canImport={canImport}
               busy={busy}
-              imported={imported}
+              granted={granted}
               onImport={() => void run()}
               onRemovePermission={() => void drop()}
             />

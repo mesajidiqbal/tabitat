@@ -204,6 +204,23 @@ describe("importCalls", () => {
   });
 });
 
+describe("importCalls as", () => {
+  const tree = buildFolderTree(ROOT);
+  const base = { name: "W", color: "blue", fallbackName: "Imported" } as const;
+
+  it("passes as to workspace targets only when set", () => {
+    const sel = new Set(["10", "100", "2"]);
+    for (const dest of ["workspace", "workspacePerFolder"] as const) {
+      const withAs = importCalls(tree, sel, { ...base, dest, as: "tabs" });
+      for (const c of withAs.calls) expect(c.target).toMatchObject({ as: "tabs" });
+      const without = importCalls(tree, sel, { ...base, dest });
+      for (const c of without.calls) expect("as" in c.target).toBe(false);
+    }
+    const quick = importCalls(tree, sel, { ...base, dest: "quicklinks", as: "tabs" });
+    expect(quick.calls[0]?.target).toEqual({ kind: "quicklinks" });
+  });
+});
+
 describe("previewImport", () => {
   const tree = buildFolderTree(ROOT);
 

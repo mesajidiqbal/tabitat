@@ -111,10 +111,16 @@ export const PayloadSchemas = {
     ),
     target: v.variant("kind", [
       v.object({ kind: v.literal("quicklinks") }),
-      v.object({ kind: v.literal("workspace"), name: Name, color: ColorSchema }),
+      v.object({
+        kind: v.literal("workspace"),
+        name: Name,
+        color: ColorSchema,
+        as: v.optional(v.picklist(["tabs", "links"])),
+      }),
       v.object({
         kind: v.literal("workspacePerFolder"),
         color: ColorSchema,
+        as: v.optional(v.picklist(["tabs", "links"])),
         root: v.optional(v.pipe(v.array(v.pipe(v.string(), v.maxLength(200))), v.maxLength(32))),
       }),
     ]),

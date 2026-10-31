@@ -130,6 +130,8 @@ test("(a) popup renders the workspace list from seeded storage; first paint", as
 test("(b) creating a workspace from the window via the form updates the list", async () => {
   await page.getByRole("button", { name: "New", exact: true }).click();
   await page.getByRole("textbox", { name: "Workspace name" }).fill("Gamma");
+  // New workspaces start empty by default; this test saves the window's tabs into it.
+  await page.getByRole("radio", { name: /Save this window/ }).check();
   await page.getByRole("button", { name: "Create" }).click();
   await expect(workspaceOption("Gamma")).toBeVisible();
   await expect(page.getByTestId("active-workspace")).toHaveText("Gamma");

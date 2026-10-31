@@ -45,3 +45,55 @@ describe("Header side panel button", () => {
     expect(open).not.toHaveBeenCalled();
   });
 });
+
+describe("Header workspace menu", () => {
+  const meta = (id: string, name: string, kind: "named" | "unsorted" = "named") =>
+    ({ id, name, kind, color: "blue" }) as never;
+
+  it("lists workspaces, switches on pick, and stays inside the viewport", () => {
+    store.metas.value = {
+      a: meta("a", "Alpha"),
+      b: meta("b", "Beta"),
+      u: meta("u", "x", "unsorted"),
+    };
+    store.index.value = ["u", "a", "b"];
+    store.windowId.value = 5;
+    const orig = HTMLElement.prototype.getBoundingClientRect;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      const left = this.getAttribute("role") === "menu" ? -30 : 0;
+      return {
+        left,
+        right: left + 100,
+        top: 0,
+        bottom: 20,
+        width: 100,
+        height: 20,
+        x: left,
+        y: 0,
+      } as DOMRect;
+    };
+    try {
+      render(<Header variant="popup" onSearch={() => {}} />);
+      fireEvent.click(screen.getByRole("button", { name: /Workspace menu/ }));
+      const items = screen.getAllByRole("menuitemradio").map((e) => e.textContent);
+      expect(items[0]).toContain("Alpha");
+      expect(items[1]).toContain("Beta");
+      expect(items[2]).toContain("Unsorted");
+      expect(screen.getByRole("menu").style.left).toBe("0px");
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = orig;
+    }
+  });
+
+  it("switches to the picked workspace", async () => {
+    store.metas.value = { a: meta("a", "Alpha"), b: meta("b", "Beta") };
+    store.index.value = ["a", "b"];
+    store.windowId.value = 5;
+    render(<Header variant="popup" onSearch={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: /Workspace menu/ }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /Beta/ }));
+    await vi.waitFor(() =>
+      expect(send).toHaveBeenCalledWith("workspace.switch", { windowId: 5, workspaceId: "b" }),
+    );
+  });
+});

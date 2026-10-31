@@ -49,14 +49,16 @@ export interface BookmarkEntry {
 }
 export type ImportTarget =
   | { kind: "quicklinks" }
-  | { kind: "workspace"; name: string; color: Color }
+  | { kind: "workspace"; name: string; color: Color; as?: "tabs" | "links" }
   /**
    * `root`: the selected folder's path; first-level folders under it become workspaces and
    * entries directly under it go to a workspace named after it. Omitted = inferred common root.
    */
-  | { kind: "workspacePerFolder"; color: Color; root?: string[] };
+  | { kind: "workspacePerFolder"; color: Color; root?: string[]; as?: "tabs" | "links" };
 export interface ImportBookmarksReport {
   added: number;
+  /** Of `added`, how many were written as workspace tabs (the rest are links). */
+  tabs?: number;
   skipped: number;
   workspaces: WorkspaceId[];
   warnings: string[];
@@ -144,7 +146,7 @@ export interface Commands {
   };
   /** One pull-then-push of settings via storage.sync (Phase 3). `invalid` when sync is off. */
   "settings.syncNow": { in: Record<string, never>; out: SyncStatus };
-  /** Imports bookmark entries into quick links or workspaces as saved links (Phase 3, §6). */
+  /** Imports bookmark entries into quick links or workspaces as saved links or tabs (Phase 3, §6). */
   "import.bookmarks": {
     in: { entries: BookmarkEntry[]; target: ImportTarget };
     out: ImportBookmarksReport;

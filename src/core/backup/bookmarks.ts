@@ -17,9 +17,12 @@ export interface BookmarkInput {
 
 export type BookmarkTarget =
   | { kind: "quicklinks" }
-  | { kind: "workspace"; name: string }
+  | { kind: "workspace"; name: string; as?: BookmarkAs }
   /** `root`: the selected folder's path (omitted = common root of the entries' paths). */
-  | { kind: "workspacePerFolder"; root?: readonly string[] };
+  | { kind: "workspacePerFolder"; root?: readonly string[]; as?: BookmarkAs };
+
+/** Workspace targets: write bookmarks as saved tabs (opened with the workspace) or saved links. */
+export type BookmarkAs = "tabs" | "links";
 
 export interface PlannedLink {
   url: string;
@@ -28,7 +31,9 @@ export interface PlannedLink {
 
 export interface PlannedWorkspace {
   name: string;
+  /** The planned items; the worker writes them as `SavedTab`s (`as: "tabs"`) or `SavedLink`s. */
   links: PlannedLink[];
+  as: BookmarkAs;
 }
 
 export interface BookmarkImportPlan {
@@ -37,6 +42,8 @@ export interface BookmarkImportPlan {
   /** Workspaces to create, in order (targets "workspace" / "workspacePerFolder"). */
   workspaces: PlannedWorkspace[];
   added: number;
+  /** How many of `added` are written as tabs (0 unless `as: "tabs"`). */
+  tabs: number;
   skipped: number;
   warnings: string[];
 }
@@ -159,6 +166,7 @@ export function planBookmarkImport(
     quickLinks: [],
     workspaces: [],
     added: 0,
+    tabs: 0,
     skipped: 0,
     warnings: [],
   };
@@ -168,6 +176,7 @@ export function planBookmarkImport(
     plan.quickLinks = fill(valid, seen, room, "quicklinks_limit");
     plan.added = plan.quickLinks.length;
   } else {
+    const as: BookmarkAs = target.as ?? "links"; // tabs share the per-workspace cap of links
     const buckets =
       target.kind === "workspace"
         ? [{ name: importName(target.name), entries: valid }]
@@ -180,8 +189,9 @@ export function planBookmarkImport(
       }
       const links = fill(b.entries, new Set(), LIMITS.linksPerWorkspace, "links_limit");
       if (links.length === 0) continue;
-      plan.workspaces.push({ name: b.name, links });
+      plan.workspaces.push({ name: b.name, links, as });
       plan.added += links.length;
+      if (as === "tabs") plan.tabs += links.length;
     }
   }
   plan.skipped = entries.length - plan.added;

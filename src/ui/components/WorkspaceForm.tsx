@@ -1,4 +1,4 @@
-/** Inline "new workspace" form: name, colour, "start empty" (default: from this window). */
+/** Inline "new workspace" form: name, colour, empty or from this window's tabs (default: empty). */
 import { useState } from "preact/hooks";
 import type { Color } from "@/core/model/types";
 import { t } from "@/i18n";
@@ -18,7 +18,8 @@ function nextColor(): Color {
 export function WorkspaceForm({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [color, setColor] = useState<Color>(nextColor);
-  const [empty, setEmpty] = useState(false);
+  const [fromWindow, setFromWindow] = useState(false);
+  const canFromWindow = store.windowId.value !== null;
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -33,7 +34,7 @@ export function WorkspaceForm({ onClose }: { onClose: () => void }) {
       await send("workspace.create", {
         name: trimmed,
         color,
-        ...(empty || w === null ? {} : { fromWindowId: w }),
+        ...(fromWindow && w !== null ? { fromWindowId: w } : {}),
       });
       onClose();
     } catch (err) {
@@ -64,15 +65,36 @@ export function WorkspaceForm({ onClose }: { onClose: () => void }) {
         onInput={(e) => setName(e.currentTarget.value)}
       />
       <ColorSwatches value={color} onChange={setColor} />
+      {canFromWindow && (
+        <fieldset class={s.choices}>
+          <legend class="sr-only">{t("newWorkspaceContents")}</legend>
+          <label class={s.check}>
+            <input
+              type="radio"
+              name="ws-contents"
+              checked={!fromWindow}
+              onChange={() => setFromWindow(false)}
+            />
+            <span>
+              {t("startEmpty")}
+              <small class={s.hint}>{t("startEmptyHint")}</small>
+            </span>
+          </label>
+          <label class={s.check}>
+            <input
+              type="radio"
+              name="ws-contents"
+              checked={fromWindow}
+              onChange={() => setFromWindow(true)}
+            />
+            <span>
+              {t("saveWindowTabs")}
+              <small class={s.hint}>{t("saveWindowTabsHint")}</small>
+            </span>
+          </label>
+        </fieldset>
+      )}
       <div class={s.row}>
-        <label class={s.check} title={t("startEmptyHint")}>
-          <input
-            type="checkbox"
-            checked={empty}
-            onChange={(e) => setEmpty(e.currentTarget.checked)}
-          />
-          {t("startEmpty")}
-        </label>
         <div class={s.buttons}>
           <button type="button" class={c.btn} onClick={onClose}>
             {t("cancel")}

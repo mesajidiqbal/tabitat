@@ -20,6 +20,22 @@
   font-size: var(--fs-sm);
   cursor: pointer;
 }
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choices .check {
+  align-items: flex-start;
+}
+.hint {
+  display: block;
+  color: var(--fg-muted);
+  font-size: var(--fs-xs, 11px);
+}
 .buttons {
   display: flex;
   justify-content: flex-end;

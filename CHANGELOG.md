@@ -11,12 +11,19 @@ All notable changes to Tabitat are recorded here. The format follows
   still saves it as a link.
 - Options › Data: import a backup (merge or replace) right below the export buttons; the recovery
   page keeps its import section.
+- Bookmarks import into workspaces can store the bookmarks as tabs (default, opened with the
+  workspace) or as saved links.
 
 ### Fixed
+- Options › Bookmarks: "Remove bookmarks permission" shows whenever the permission is granted, and
+  a hint explains the disabled Import button when nothing is selected.
+- Pomodoro: the round counter restarts at 1 after a long break.
 - Closing a window whose Unsorted workspace has no restorable tabs no longer leaves an empty
   "Unsorted (window …)" entry in the trash.
 
 ### Changed
+- New workspaces start empty by default; a radio choice "Save this window's tabs" moves the window's tabs in instead.
+- Header menu lists every workspace to switch (max 15 plus "All workspaces…") and opens left-aligned, clamped inside the viewport.
 - Popup: the side panel button (and `s`) closes the panel when it is already open.
 
 ## [1.0.0] - 2026-10-31

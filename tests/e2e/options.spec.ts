@@ -271,7 +271,7 @@ test("Bookmarks per-folder import: one selected folder roots the mapping; severa
   // One topmost folder ("Dev", no direct links): its direct subfolder "Docs" becomes the workspace.
   await page.getByRole("checkbox", { name: "Dev (1 links)" }).check();
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(page.getByText("Imported 1 links, skipped 0.")).toBeVisible();
+  await expect(page.getByText("Imported 1 tabs, skipped 0.")).toBeVisible();
   await expect.poll(wsNames).toEqual([...before, "Docs"].sort());
 
   // Two topmost folders under different roots: one workspace per folder.
@@ -280,7 +280,7 @@ test("Bookmarks per-folder import: one selected folder roots the mapping; severa
   await page.getByRole("checkbox", { name: "Docs (1 links)" }).check();
   await page.getByRole("checkbox", { name: "Misc (1 links)" }).check();
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(page.getByText("Imported 2 links, skipped 0.")).toBeVisible();
+  await expect(page.getByText("Imported 2 tabs, skipped 0.")).toBeVisible();
   await expect.poll(wsNames).toEqual([...before, "Docs", "Docs", "Misc"].sort());
 });
 

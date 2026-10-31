@@ -26,7 +26,7 @@ export function start(settings: PomodoroSettings, now: number): PomodoroState {
 
 /**
  * Advances to the next phase starting at `now`: work -> break (or longBreak every
- * `roundsBeforeLong` rounds); break/longBreak -> work with round + 1.
+ * `roundsBeforeLong` rounds); break -> work with round + 1; longBreak -> work with round 1 (a new cycle).
  */
 export function complete(
   state: PomodoroState,
@@ -38,7 +38,8 @@ export function complete(
     const phase: PomodoroPhase = state.round % every === 0 ? "longBreak" : "break";
     return { phase, endsAt: now + phaseDurationMs(phase, settings), round: state.round };
   }
-  return { phase: "work", endsAt: now + phaseDurationMs("work", settings), round: state.round + 1 };
+  const round = state.phase === "longBreak" ? 1 : state.round + 1;
+  return { phase: "work", endsAt: now + phaseDurationMs("work", settings), round };
 }
 
 /** Skipping a phase is the same transition as completing it. */
