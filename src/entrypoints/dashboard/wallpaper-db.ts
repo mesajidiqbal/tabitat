@@ -5,7 +5,7 @@
  * temp `wallpaper:next` → settings.update (checked) → promote to `wallpaper` → drop the temp.
  * Removing writes the setting first and deletes the blob after.
  */
-import { openDB } from "idb";
+import { deleteDB, openDB } from "idb";
 import { imageStamp } from "./wallpaper";
 
 const STORE = "blobs";
@@ -33,6 +33,10 @@ const db = () =>
   openDB("tabitat", 1, {
     upgrade(d) {
       if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
+    },
+    // A pending deleteDatabase (Options › Erase all data) must not wait for this connection.
+    blocking(_cur, _next, e) {
+      (e.target as IDBDatabase).close();
     },
   });
 
@@ -84,6 +88,34 @@ export async function removeImage(
     return "blob";
   }
 }
+
+/**
+ * Deletes the whole IndexedDB database (Options › Erase all data). Only pages can do this: the
+ * service worker has no access to the page's database. Resolves when it is gone; rejects after
+ * `timeoutMs` when a connection that does not close on `blocking` (a page of an older version)
+ * holds it open, so the caller can say so instead of waiting forever (the deletion still
+ * completes once that page closes).
+ */
+export const deleteDatabase = (
+  timeoutMs = 5000,
+  del: () => Promise<void> = () => deleteDB("tabitat"),
+): Promise<void> =>
+  new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("the wallpaper database is still open in another page")),
+      timeoutMs,
+    );
+    del().then(
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
 
 /** Drops the stored image (orphan cleanup; the temp of an upload in flight is left alone). */
 export async function deleteImage(store: BlobStore = idbStore): Promise<void> {

@@ -128,7 +128,7 @@ WSL or set the variable first (PowerShell: `$env:TABITAT_FLAVOR="newtab"`). See
 | Document | What it covers |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Design, data model, switch state machine, privacy rules |
-| [docs/adr/](docs/adr/) | Decision records (stack, placeholder restore, worker writes, new tab flavor) |
+| [docs/adr/](docs/adr/) | Decision records (stack, placeholder restore, worker writes, new tab flavor, cloud backup direction) |
 | [docs/UI-SPEC.md](docs/UI-SPEC.md), [PHASE3](docs/PHASE3.md), [PHASE4](docs/PHASE4.md), [PHASE5](docs/PHASE5.md) | Per-phase specs |
 | [docs/SPIKE.md](docs/SPIKE.md) | Browser measurements that the design rests on |
 | [docs/MANUAL-QA.md](docs/MANUAL-QA.md) | Release checklist for what automation cannot drive |

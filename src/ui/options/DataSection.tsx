@@ -54,6 +54,8 @@ export function DataSection() {
   const lastBackup = lastBackupText(useStorageKey(Keys.meta).value);
   const [stripQuery, setStripQuery] = useStripQuery();
   const trash = trashCount(useStorageKey(Keys.trash).value);
+  const wsIndex = useStorageKey(Keys.wsIndex).value;
+  const workspaceCount = Array.isArray(wsIndex) ? wsIndex.length : 0;
   const bytes = useBytesInUse(trash);
   const [line, setLine] = useState<Line>(null);
 
@@ -82,6 +84,38 @@ export function DataSection() {
       fail(e);
     }
   };
+  const deleteAllWorkspaces = async () => {
+    try {
+      const { workspaces } = await send("workspace.deleteAll", {});
+      setLine({
+        ok: true,
+        text: plural(workspaces, "optDeleteAllWsDoneOne", "optDeleteAllWsDoneMany"),
+      });
+    } catch (e) {
+      fail(e);
+    }
+  };
+  const eraseAll = async () => {
+    try {
+      await send("data.eraseAll", {});
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    // Allowed exception to "UI never writes storage" (like the wallpaper writes): the image
+    // lives in the page-owned IndexedDB database, which the service worker cannot open or delete.
+    try {
+      await (await import("@/entrypoints/dashboard/wallpaper-db")).deleteDatabase();
+      setLine({ ok: true, text: t("optEraseAllDone") });
+    } catch {
+      setLine({ ok: false, text: t("optEraseAllImageFailed") });
+    }
+  };
+  const goToExport = () => {
+    const btn = document.getElementById("export-backup");
+    btn?.scrollIntoView?.({ block: "center" });
+    btn?.focus();
+  };
   const reset = async () => {
     if (await update("data", resetPatch())) setLine({ ok: true, text: t("optResetDone") });
   };
@@ -93,7 +127,12 @@ export function DataSection() {
         <p class={s.hint}>{t("optDataBackupLead")}</p>
         <p class={s.hint}>{t("optDataHtmlHint")}</p>
         <div class={s.row}>
-          <button type="button" class={c.btn} onClick={() => void exportWith(exportJsonBackup)}>
+          <button
+            id="export-backup"
+            type="button"
+            class={c.btn}
+            onClick={() => void exportWith(exportJsonBackup)}
+          >
             {t("exportBackup")}
           </button>
           <button
@@ -141,6 +180,24 @@ export function DataSection() {
           disabled={trash === 0}
           onConfirm={() => void emptyTrash()}
         />
+      </Group>
+      <Group title={t("optDataDelete")}>
+        <p class={s.hint}>{t("optDeleteAllWsLead")}</p>
+        <ConfirmAction
+          label={t("optDeleteAllWs")}
+          prompt={plural(workspaceCount, "optDeleteAllWsPromptOne", "optDeleteAllWsPromptMany")}
+          disabled={workspaceCount === 0}
+          onConfirm={() => void deleteAllWorkspaces()}
+        />
+        <p class={s.hint}>{t("optEraseAllLead")}</p>
+        <ConfirmAction
+          label={t("optEraseAll")}
+          prompt={t("optEraseAllPrompt")}
+          onConfirm={() => void eraseAll()}
+        />
+        <button type="button" class={c.link} onClick={goToExport}>
+          {t("optEraseAllExportLink")}
+        </button>
       </Group>
       <Group title={t("optDataReset")}>
         <p class={s.hint}>{t("optResetLead")}</p>

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@/core/model/types";
 
 const send = vi.hoisted(() => vi.fn());
+const deleteDatabase = vi.hoisted(() => vi.fn());
+vi.mock("@/entrypoints/dashboard/wallpaper-db", () => ({ deleteDatabase }));
 const sendEnvelope = vi.hoisted(() => vi.fn());
 vi.mock("@/messaging/client", () => ({ send, sendEnvelope }));
 
@@ -11,10 +13,13 @@ import { DataSection } from "./DataSection";
 import { type SettingsApi, SettingsApiContext } from "./SettingsContext";
 
 /** Minimal chrome.storage.local: every key reads as unset; `onChanged` is inert. */
-function stubChrome() {
+function stubChrome(items: Record<string, unknown> = {}) {
   vi.stubGlobal("chrome", {
     storage: {
-      local: { get: async () => ({}), getBytesInUse: async () => 1024 },
+      local: {
+        get: async (k: string) => (typeof k === "string" && k in items ? { [k]: items[k] } : {}),
+        getBytesInUse: async () => 1024,
+      },
       onChanged: { addListener: () => {}, removeListener: () => {} },
     },
   });
@@ -184,5 +189,65 @@ describe("Options › Data: save all workspaces as bookmark folders", () => {
     expect(request).toHaveBeenCalledTimes(1);
     await screen.findByText("Saved 1 bookmark to Tabitat/Alpha");
     expect(created.map((c) => c.title)).toEqual(["Tabitat", "Alpha", "A"]);
+  });
+});
+
+describe("Options › Data: delete group", () => {
+  it("delete all workspaces: confirm shows the count, then calls workspace.deleteAll", async () => {
+    stubChrome({ "ws:index": ["a", "b", "c"] });
+    send.mockResolvedValue({ workspaces: 3 });
+    renderData();
+    const btn = (await screen.findByRole("button", {
+      name: "Delete all workspaces",
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(btn.disabled).toBe(false));
+    fireEvent.click(btn);
+    const group = screen.getByRole("group", { name: /^Move all/ });
+    expect(within(group).getByText(/^Move all 3 workspaces to the trash\?/)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(within(group).getByRole("button", { name: "Confirm" }));
+    await screen.findByText("Moved 3 workspaces to the trash.");
+    expect(send).toHaveBeenCalledWith("workspace.deleteAll", {});
+  });
+
+  it("erase all data: confirm, then data.eraseAll and the IndexedDB deletion", async () => {
+    send.mockResolvedValue(null);
+    deleteDatabase.mockResolvedValue(undefined);
+    renderData();
+    fireEvent.click(screen.getByRole("button", { name: "Erase all data" }));
+    const group = screen.getByRole("group", { name: /^Erase everything/ });
+    expect(within(group).getByText(/This cannot be undone\. Export a backup first\./)).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(within(group).getByRole("button", { name: "Confirm" }));
+    await screen.findByText("All Tabitat data on this device was erased.");
+    expect(send).toHaveBeenCalledWith("data.eraseAll", {});
+    expect(deleteDatabase).toHaveBeenCalledTimes(1);
+  });
+
+  it("erase all data: a failed IndexedDB deletion is reported after the erase (Gemini test gap)", async () => {
+    send.mockResolvedValue(null);
+    deleteDatabase.mockRejectedValue(new Error("blocked"));
+    renderData();
+    fireEvent.click(screen.getByRole("button", { name: "Erase all data" }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /^Erase everything/ })).getByRole("button", {
+        name: "Confirm",
+      }),
+    );
+    await screen.findByText(/Data was erased, but the wallpaper image could not be removed/);
+    expect(send).toHaveBeenCalledWith("data.eraseAll", {});
+  });
+
+  it("erase all data: a refused command shows the error and keeps IndexedDB", async () => {
+    send.mockRejectedValue(new Error("busy"));
+    renderData();
+    fireEvent.click(screen.getByRole("button", { name: "Erase all data" }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /^Erase everything/ })).getByRole("button", {
+        name: "Confirm",
+      }),
+    );
+    await screen.findByRole("alert");
+    expect(deleteDatabase).not.toHaveBeenCalled();
   });
 });
