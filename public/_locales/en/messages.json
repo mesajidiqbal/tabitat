@@ -1848,7 +1848,7 @@
     "message": "Suspend all other tabs in this window"
   },
   "cmdToggleSidePanel": {
-    "message": "Open the Tabitat side panel"
+    "message": "Toggle the Tabitat side panel"
   },
   "onbTitle": {
     "message": "Welcome to Tabitat"

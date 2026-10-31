@@ -88,7 +88,7 @@ default flavor the dashboard is still available from the popup and the side pane
 | Switch to next workspace | Ctrl+Shift+Period | Command+Shift+Period | assigned |
 | Switch to previous workspace | Ctrl+Shift+Comma | Command+Shift+Comma | assigned |
 | Suspend all other tabs in this window | not set | not set | unassigned |
-| Open the side panel | not set | not set | unassigned |
+| Toggle the side panel | Alt+B | Option+B | assigned |
 
 Change them in Options, Shortcuts ("Change in Chrome"), or on your browser's extension shortcuts
 page (`chrome://extensions/shortcuts` in Chrome). Browsers may refuse a key another extension owns.

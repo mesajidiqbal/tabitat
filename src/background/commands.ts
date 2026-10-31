@@ -5,12 +5,14 @@
  */
 import type { CommandType, Envelope } from "../messaging/commands";
 import type { CommandTab, ShellPort } from "../platform/events";
+import type { WindowsPort } from "../platform/types";
 
 /** chrome.windows.WINDOW_ID_CURRENT */
 const WINDOW_ID_CURRENT = -2;
 
 export interface ShortcutDeps {
   shell: ShellPort;
+  windows: Pick<WindowsPort, "get" | "lastFocused">;
   dispatch(msg: unknown): Promise<Envelope<unknown>>;
   ready(): Promise<unknown>;
   newId(): string;
@@ -25,7 +27,7 @@ export class Shortcuts {
     const windowId = tab?.windowId ?? WINDOW_ID_CURRENT;
     switch (command) {
       case "toggle-side-panel":
-        this.deps.shell.openSidePanel(windowId);
+        this.deps.shell.toggleSidePanel(windowId);
         return Promise.resolve();
       case "open-search":
         if (!this.deps.shell.openPopup()) this.deps.shell.openSidePanel(windowId);
@@ -41,18 +43,25 @@ export class Shortcuts {
     }
   }
 
+  /** The tab's window when it is a normal one; else the last focused normal window (or null). */
+  private async targetWindow(tab: CommandTab | undefined): Promise<number | null> {
+    if (tab && (await this.deps.windows.get(tab.windowId))) return tab.windowId;
+    return this.deps.windows.lastFocused();
+  }
+
   private async rpc(
     type: CommandType,
     tab: CommandTab | undefined,
     payload: (windowId: number) => unknown,
   ): Promise<void> {
-    if (!tab) return;
+    const windowId = await this.targetWindow(tab);
+    if (windowId === null) return;
     await this.deps.ready();
     const env = await this.deps.dispatch({
       kind: "tabitat.rpc",
       requestId: this.deps.newId(),
       type,
-      payload: payload(tab.windowId),
+      payload: payload(windowId),
     });
     if (!env.ok) this.deps.log.warn("[tabitat] shortcut failed", type, env.code, env.message);
   }

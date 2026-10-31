@@ -59,6 +59,7 @@ export type FailOp =
   | "tabs.updateGroup"
   | "windows.getAll"
   | "windows.get"
+  | "windows.lastFocused"
   | "windows.create"
   | "alarms.create"
   | "alarms.clear"
@@ -188,6 +189,11 @@ export class FakeBrowser {
   readonly badges = new Map<number, string>();
   readonly notifications: Array<{ id: string; title: string; message: string }> = [];
   readonly sidePanelOpened: number[] = [];
+  /** Windows whose side panel page is "connected"; toggleSidePanel closes these instead. */
+  readonly sidePanelPresent = new Set<number>();
+  readonly sidePanelClosed: number[] = [];
+  /** Most recently focused window (tests); `windows.lastFocused` falls back to the first one. */
+  focusedWindowId: number | null = null;
   popupOpened = 0;
   popupAvailable = true;
   /** Every port call, in order ("tabs.create", …); handy for asserting call sequences. */
@@ -610,6 +616,14 @@ export class FakeBrowser {
         this.sidePanelOpened.push(windowId);
         return true;
       },
+      toggleSidePanel: (windowId) => {
+        if (this.sidePanelPresent.delete(windowId)) {
+          this.sidePanelClosed.push(windowId);
+          return true;
+        }
+        this.sidePanelOpened.push(windowId);
+        return true;
+      },
     };
 
     return {
@@ -711,6 +725,12 @@ export class FakeBrowser {
               this.order.has(windowId) ? this.liveWindow(windowId) : null,
             ),
           ),
+        lastFocused: () =>
+          gate("windows.lastFocused", null, () => {
+            const f = this.focusedWindowId;
+            if (f !== null && this.order.has(f)) return f;
+            return this.windowIds()[0] ?? null;
+          }),
         create: (spec) =>
           gate("windows.create", spec, () => {
             const urls =

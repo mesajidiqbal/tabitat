@@ -351,6 +351,44 @@ describe("shortcuts and badge", () => {
     expect(h.fake.sidePanelOpened).toEqual([w, w]);
   });
 
+  it("toggle-side-panel closes a connected panel instead of opening", async () => {
+    const h = await setup({ windows: [["https://a.example/"]] });
+    const w = h.fake.windowIds()[0] as number;
+    h.fake.sidePanelPresent.add(w);
+    h.fake.fireCommand("toggle-side-panel", { windowId: w });
+    expect(h.fake.sidePanelClosed).toEqual([w]);
+    expect(h.fake.sidePanelOpened).toEqual([]);
+    h.fake.fireCommand("toggle-side-panel", { windowId: w });
+    expect(h.fake.sidePanelOpened).toEqual([w]);
+  });
+
+  it("workspace shortcuts fall back to the last focused normal window", async () => {
+    const h = await setup({
+      windows: [[{ url: "https://a.example/", active: true }, "https://b.example/"]],
+      before: (f) => seedWorkspace(f, "B", ["https://bb.example/"]),
+      services: { debounceMs: 60_000 },
+    });
+    const w = h.fake.windowIds()[0] as number;
+    await h.ok("workspace.create", { name: "A", color: "red", fromWindowId: w });
+    const active = () =>
+      stored<{ activeWorkspaceId: string }>(h.fake, Keys.window(w))?.activeWorkspaceId;
+    // Non-normal window (unknown to the windows port): falls back.
+    await h.svc.shortcuts.handle("next-workspace", { windowId: 987654 });
+    expect(active()).toBe("B");
+    // No tab at all: falls back.
+    await h.svc.shortcuts.handle("prev-workspace");
+    expect(active()).not.toBe("B");
+    // Normal window: used as given.
+    await h.svc.shortcuts.handle("next-workspace", { windowId: w });
+    expect(active()).toBe("B");
+  });
+
+  it("workspace shortcuts do nothing without a normal window", async () => {
+    const h = await setup({ windows: [] });
+    await h.svc.shortcuts.handle("next-workspace", { windowId: 5 });
+    await h.svc.shortcuts.handle("suspend-other-tabs");
+  });
+
   it("next/prev workspace and suspend-other-tabs go through the router", async () => {
     const h = await setup({
       windows: [[{ url: "https://a.example/", active: true }, "https://b.example/"]],

@@ -140,6 +140,7 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
   });
   const shortcuts = new Shortcuts({
     shell: ports.shell,
+    windows: ports.windows,
     dispatch: (m) => router.dispatch(m),
     ready,
     newId: ports.newId,

@@ -64,6 +64,12 @@ export interface ShellPort {
   openPopup(): boolean;
   /** Opens the side panel. Same synchronous-gesture rule as openPopup (spike S10). */
   openSidePanel(windowId: number): boolean;
+  /**
+   * Closes the side panel of `windowId` when its page is connected (asks the page to close
+   * itself); otherwise opens it like openSidePanel (same synchronous-gesture rule). Returns false
+   * when neither is possible.
+   */
+  toggleSidePanel(windowId: number): boolean;
 }
 
 export interface BgPorts extends Ports {

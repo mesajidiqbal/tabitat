@@ -39,6 +39,9 @@ export class RawChrome {
       "--window-size=1200,800",
       "--disable-backgrounding-occluded-windows",
       "--disable-renderer-backgrounding",
+      // Chrome 157: without this flag a CDP-loaded unpacked extension comes up broken (tabs have no
+      // url/permissions, popup.html -> ERR_FILE_NOT_FOUND, no chrome.runtime). Playwright passes it.
+      "--disable-component-extensions-with-background-pages",
       ...(useBrave ? [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`] : []),
       ...extra,
       "about:blank",

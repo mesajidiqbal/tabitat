@@ -10,7 +10,7 @@ mode), or unzip the release zip and load that folder. Q11 needs the New Tab flav
 | Q1 | Press ⌘⇧K / Ctrl⇧K with the worker idle > 60 s | popup opens with search focused |
 | Q2 | ⌘⇧. and ⌘⇧, | next / previous workspace switch in the focused window |
 | Q3 | Popup → side panel button | side panel opens (gesture path) |
-| Q4 | Assign a key to `toggle-side-panel` in chrome://extensions/shortcuts and press it | side panel opens |
+| Q4 | Press ⌥B / Alt+B (the default for `toggle-side-panel`; confirm it is set at chrome://extensions/shortcuts) with a web page focused, then press it again | side panel opens, then closes; the key is listed in Options, Shortcuts |
 | Q5 | Start a 30-tab switch, immediately stop the worker in chrome://serviceworker-internals | after the worker restarts (open popup), window shows exactly the target tabs, no duplicates, outgoing workspace intact |
 | Q6 | Switch, then quit the browser mid-switch (⌘Q) and relaunch | recovery banner; both workspaces listed; nothing lost |
 | Q7 | Close a window 200 ms after navigating a tab | reopening the workspace shows the new URL |

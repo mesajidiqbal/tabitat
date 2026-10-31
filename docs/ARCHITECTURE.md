@@ -118,7 +118,7 @@ switch (they belong to the window, not the workspace).
     "next-workspace":     { "description": "Switch to next workspace",   "suggested_key": { "default": "Ctrl+Shift+Period", "mac": "Command+Shift+Period" } },
     "prev-workspace":     { "description": "Switch to previous workspace", "suggested_key": { "default": "Ctrl+Shift+Comma", "mac": "Command+Shift+Comma" } },
     "suspend-other-tabs": { "description": "Suspend all other tabs in this window" },
-    "toggle-side-panel":  { "description": "Open the Tabitat side panel" }
+    "toggle-side-panel":  { "description": "Toggle the Tabitat side panel", "suggested_key": { "default": "Alt+B", "mac": "Alt+B" } }  // opens with a gesture; closes via the panel page's port
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data: chrome-extension:; style-src 'self'"

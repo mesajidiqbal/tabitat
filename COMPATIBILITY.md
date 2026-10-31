@@ -45,7 +45,8 @@ says **verify**.
   is written to storage before the worker may stop, and in-flight operations keep a journal so they
   resume (ARCHITECTURE 5.2).
 - **Side panel.** Opening it needs a user gesture (toolbar button, popup button, or the
-  `toggle-side-panel` command); it cannot be opened from the worker without one (S10).
+  `toggle-side-panel` command); it cannot be opened from the worker without one (S10). Closing
+  works through the panel page itself: the page keeps a port to the worker and closes on request.
 - **Keyboard shortcuts.** Whether a key is accepted depends on the browser's own shortcut handling
   and on keys other extensions already use. Change them on the browser's extension shortcuts page.
 - **Incognito.** Tabitat is `incognito: not_allowed`; incognito windows are never tracked.

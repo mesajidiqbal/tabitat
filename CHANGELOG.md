@@ -33,7 +33,7 @@ Workspaces and tabs (popup and side panel)
   from the side panel.
 - Toolbar badge with the active workspace.
 - Keyboard shortcuts: search, next and previous workspace (assigned by default), suspend other
-  tabs and open the side panel (unassigned). Page-level keys: `/` focus search, `n` new workspace,
+  tabs and toggle the side panel (Alt+B, Option+B on macOS). Page-level keys: `/` focus search, `n` new workspace,
   `1` to `9` switch workspace, `s` side panel, Esc. Row keys: Enter or Space, F2 rename, Delete,
   `p` park, `z` suspend, Left and Right between cells, Shift+F10 or ContextMenu for the menu.
 - Side panel with collapsible Todos, Notes and Pomodoro sections.

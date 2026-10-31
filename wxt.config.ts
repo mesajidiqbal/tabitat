@@ -67,7 +67,10 @@ export default defineConfig({
         suggested_key: { default: "Ctrl+Shift+Comma", mac: "Command+Shift+Comma" },
       },
       "suspend-other-tabs": { description: "__MSG_cmdSuspendOthers__" },
-      "toggle-side-panel": { description: "__MSG_cmdToggleSidePanel__" },
+      "toggle-side-panel": {
+        description: "__MSG_cmdToggleSidePanel__",
+        suggested_key: { default: "Alt+B", mac: "Alt+B" },
+      },
     },
     content_security_policy: {
       extension_pages: command === "serve" ? DEV_CSP : PROD_CSP,

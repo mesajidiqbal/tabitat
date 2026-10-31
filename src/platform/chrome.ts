@@ -218,6 +218,15 @@ export function createWindowsPort(): WindowsPort {
         return null;
       }
     },
+    async lastFocused() {
+      try {
+        const w = await chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+        if (w.id === undefined || (w.type && w.type !== "normal")) return null;
+        return w.id;
+      } catch {
+        return null;
+      }
+    },
     async create(spec) {
       const props: chrome.windows.CreateData = { type: "normal" };
       if (spec.url !== undefined) props.url = spec.url;
@@ -359,7 +368,33 @@ const BADGE_COLORS: Record<Color, string> = {
   orange: "#fa903e",
 };
 
+/** Side panel pages connected to the worker, by window id (see entrypoints/sidepanel/presence). */
+export const SIDEPANEL_PORT_NAME = "tabitat:sidepanel";
+const sidePanelPorts = new Map<number, chrome.runtime.Port>();
+let presenceRegistered = false;
+
+/** Registers chrome.runtime.onConnect once, synchronously at worker start. */
+function registerSidePanelPresence(): void {
+  if (presenceRegistered || typeof chrome === "undefined" || !chrome.runtime?.onConnect) return;
+  presenceRegistered = true;
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== SIDEPANEL_PORT_NAME) return;
+    let windowId: number | null = null;
+    port.onMessage.addListener((msg: unknown) => {
+      const id = (msg as { windowId?: unknown } | null)?.windowId;
+      if (typeof id !== "number") return;
+      windowId = id;
+      sidePanelPorts.set(id, port);
+    });
+    port.onDisconnect.addListener(() => {
+      if (windowId !== null && sidePanelPorts.get(windowId) === port)
+        sidePanelPorts.delete(windowId);
+    });
+  });
+}
+
 export function createChromeShell(): ShellPort {
+  registerSidePanelPresence();
   return {
     async setBadge(tabId, text, color) {
       await chrome.action.setBadgeText({ tabId, text });
@@ -390,6 +425,18 @@ export function createChromeShell(): ShellPort {
         .open({ windowId })
         .catch((e: unknown) => console.warn("[tabitat] sidePanel.open", e));
       return true;
+    },
+    toggleSidePanel(windowId) {
+      const port = sidePanelPorts.get(windowId);
+      if (port) {
+        try {
+          port.postMessage({ type: "close" });
+          return true;
+        } catch {
+          sidePanelPorts.delete(windowId);
+        }
+      }
+      return this.openSidePanel(windowId);
     },
   };
 }

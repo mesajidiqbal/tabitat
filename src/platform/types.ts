@@ -65,6 +65,8 @@ export interface TabsPort {
 export interface WindowsPort {
   getAll(): Promise<LiveWindow[]>;
   get(windowId: number): Promise<LiveWindow | null>;
+  /** Id of the last focused normal window; null when none or on error. */
+  lastFocused(): Promise<number | null>;
   create(spec: { url?: string | string[]; focused?: boolean }): Promise<LiveWindow>;
 }
 
