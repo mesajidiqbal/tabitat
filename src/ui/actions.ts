@@ -9,7 +9,7 @@ import { send } from "@/messaging/client";
 import { RpcError } from "@/messaging/errors";
 import { showToast } from "./components/Toast";
 import { describeError, type ErrorDescription } from "./errors";
-import { activeWorkspaceId, busy, owners, store } from "./store";
+import { activeWorkspaceId, busy, owners, sidePanelOpenHere, store } from "./store";
 
 /** Inline error line (busy / conflict / limit / …) shown under the search box. */
 export interface UiErrorInfo {
@@ -62,6 +62,21 @@ export function openSidePanel(): void {
   chrome.sidePanel.open({ windowId: w }).then(closePopup, (e: unknown) => {
     uiError.value = errorInfo(e);
   });
+}
+
+/** Closes this window's side panel through the worker, then the popup. */
+export function closeSidePanel(): void {
+  const w = store.windowId.peek();
+  if (w === null) return;
+  send("sidepanel.close", { windowId: w }).then(closePopup, (e: unknown) => {
+    uiError.value = errorInfo(e);
+  });
+}
+
+/** Popup side panel button / `s`: closes the panel when it is open, else opens it. */
+export function toggleSidePanel(): void {
+  if (sidePanelOpenHere.peek()) closeSidePanel();
+  else openSidePanel();
 }
 
 export function openExtPage(path: string): void {

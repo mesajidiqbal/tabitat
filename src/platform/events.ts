@@ -70,6 +70,13 @@ export interface ShellPort {
    * when neither is possible.
    */
   toggleSidePanel(windowId: number): boolean;
+  /** Asks the connected side panel page of `windowId` to close itself. False when none is connected. */
+  closeSidePanel(windowId: number): boolean;
+  /**
+   * Called with the ids of the windows whose side panel page is connected, on every change (a
+   * page connecting, identifying itself or disconnecting). Registers synchronously.
+   */
+  onSidePanelChange(cb: (openWindowIds: number[]) => void): Unsubscribe;
 }
 
 export interface BgPorts extends Ports {

@@ -4,6 +4,7 @@ import { Keys } from "../core/model/types";
 import type { CommandType } from "../messaging/commands";
 import { PayloadSchemas } from "../messaging/schemas";
 import { badgeText } from "./badge";
+import { BgKeys } from "./keys";
 import { seedWorkspace, settle, setup, stored } from "./testing/harness";
 
 const todo = (id: string) => ({ id, text: id, done: false, order: 0, createdAt: 1 });
@@ -360,6 +361,39 @@ describe("shortcuts and badge", () => {
     expect(h.fake.sidePanelOpened).toEqual([]);
     h.fake.fireCommand("toggle-side-panel", { windowId: w });
     expect(h.fake.sidePanelOpened).toEqual([w]);
+  });
+
+  it("publishes the open side panel windows to storage.session on every change", async () => {
+    const h = await setup({ windows: [["https://a.example/"], ["https://b.example/"]] });
+    const [w1, w2] = h.fake.windowIds() as [number, number];
+    await settle();
+    expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([]);
+    h.fake.setSidePanelPresent(w2, true);
+    h.fake.setSidePanelPresent(w1, true);
+    await settle();
+    expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w1, w2].sort((a, b) => a - b));
+    h.fake.setSidePanelPresent(w1, false);
+    await settle();
+    expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w2]);
+    // A restarted worker starts from an empty list until pages reconnect.
+    await h.restart();
+    await settle();
+    expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([]);
+  });
+
+  it("sidepanel.close asks the connected panel to close; a no-op otherwise", async () => {
+    const h = await setup({ windows: [["https://a.example/"]] });
+    const w = h.fake.windowIds()[0] as number;
+    expect(await h.ok("sidepanel.close", { windowId: w })).toBeNull();
+    expect(h.fake.sidePanelClosed).toEqual([]);
+    h.fake.setSidePanelPresent(w, true);
+    expect(await h.ok("sidepanel.close", { windowId: w })).toBeNull();
+    expect(h.fake.sidePanelClosed).toEqual([w]);
+    await settle();
+    expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([]);
+    expect(await h.rpc("sidepanel.close", { windowId: "x" as never })).toMatchObject({
+      code: "invalid",
+    });
   });
 
   it("workspace shortcuts fall back to the last focused normal window", async () => {

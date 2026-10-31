@@ -45,6 +45,12 @@
   cursor: progress;
   opacity: 0.6;
 }
+/* A dragged tab is over this workspace (drop = park there); same look as the Saved links zone. */
+.row.dropTarget {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
 .current {
   background: var(--bg-active);
 }

@@ -1,10 +1,10 @@
 /** Header: active workspace (dot + name) with a ▾ menu, then surface-specific icon buttons. */
 import { t } from "@/i18n";
-import { newWorkspaceOpen, openExtPage, openSidePanel } from "../actions";
+import { newWorkspaceOpen, openExtPage, toggleSidePanel } from "../actions";
 import { IconButton } from "../components/IconButton";
 import { Menu } from "../components/Menu";
 import { IconChevronDown, IconGrid, IconSearch, IconSettings, IconSidePanel } from "../icons";
-import { activeMeta } from "../store";
+import { activeMeta, sidePanelOpenHere } from "../store";
 import { colorVar } from "../theme";
 import s from "./sections.module.css";
 
@@ -43,10 +43,10 @@ export function Header(p: { variant: "popup" | "panel"; onSearch: () => void }) 
       )}
       {popup ? (
         <IconButton
-          label={t("openSidePanel")}
+          label={sidePanelOpenHere.value ? t("closeSidePanel") : t("openSidePanel")}
           icon={<IconSidePanel />}
           keyshortcuts="s"
-          onClick={openSidePanel}
+          onClick={toggleSidePanel}
         />
       ) : (
         <IconButton

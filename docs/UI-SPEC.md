@@ -47,7 +47,12 @@ Behaviour
   window" with a checkbox "start empty".
 - Delete workspace → immediate, with 8 s undo toast (trash.restore).
 - Keyboard: `/` focuses search, `1–9` switch to nth workspace when search
-  is empty, `n` new workspace, `s` open side panel.
+  is empty, `n` new workspace, `s` open / close side panel (the header button
+  reads "Close side panel" while this window's panel is open; the worker
+  publishes the open windows in `chrome.storage.session` `sidepanel:open`).
+- Drag a tab row onto a workspace row (popup and side panel) to park it there
+  (same as `p`; toast "Parked"). The window's active workspace and rows while a
+  switch runs do not accept the drop. Keyboard path stays `p`.
 
 ## Side panel (min 320 px wide, full height)
 Same sections as the popup, stacked with sticky section headers and more

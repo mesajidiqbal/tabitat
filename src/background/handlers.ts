@@ -272,6 +272,16 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
   );
 
   router.register(
+    "sidepanel.close",
+    S["sidepanel.close"],
+    async (p) => {
+      ports.shell.closeSidePanel(p.windowId);
+      return null;
+    },
+    () => [],
+  );
+
+  router.register(
     "tabs.suspend",
     S["tabs.suspend"],
     async (p) => {

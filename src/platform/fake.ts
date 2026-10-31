@@ -192,6 +192,17 @@ export class FakeBrowser {
   /** Windows whose side panel page is "connected"; toggleSidePanel closes these instead. */
   readonly sidePanelPresent = new Set<number>();
   readonly sidePanelClosed: number[] = [];
+  private readonly sidePanelListeners = new Set<(openWindowIds: number[]) => void>();
+  /** Tests: a side panel page connected (`open` true) or disconnected for `windowId`. */
+  setSidePanelPresent(windowId: number, open: boolean): void {
+    if (open) this.sidePanelPresent.add(windowId);
+    else this.sidePanelPresent.delete(windowId);
+    this.emitSidePanels();
+  }
+  private emitSidePanels(): void {
+    const ids = [...this.sidePanelPresent].sort((a, b) => a - b);
+    for (const cb of [...this.sidePanelListeners]) cb(ids);
+  }
   /** Most recently focused window (tests); `windows.lastFocused` falls back to the first one. */
   focusedWindowId: number | null = null;
   popupOpened = 0;
@@ -616,13 +627,22 @@ export class FakeBrowser {
         this.sidePanelOpened.push(windowId);
         return true;
       },
+      closeSidePanel: (windowId) => {
+        if (!this.sidePanelPresent.delete(windowId)) return false;
+        this.sidePanelClosed.push(windowId);
+        this.emitSidePanels();
+        return true;
+      },
       toggleSidePanel: (windowId) => {
-        if (this.sidePanelPresent.delete(windowId)) {
-          this.sidePanelClosed.push(windowId);
-          return true;
-        }
+        if (shell.closeSidePanel(windowId)) return true;
         this.sidePanelOpened.push(windowId);
         return true;
+      },
+      onSidePanelChange: (cb) => {
+        this.sidePanelListeners.add(cb);
+        return () => {
+          this.sidePanelListeners.delete(cb);
+        };
       },
     };
 

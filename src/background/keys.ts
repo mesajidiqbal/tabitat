@@ -34,6 +34,11 @@ export const BgKeys = {
    * alarm while a backup is due; removed when a backup is recorded or the reminder is off.
    */
   backupReminder: "backup:reminder",
+  /**
+   * Window ids whose side panel page is connected (storage.session, `number[]`): written by the
+   * worker on every change (and once, empty, at startup); read by the popup's side panel button.
+   */
+  sidePanelOpen: "sidepanel:open",
 } as const;
 
 /** Value of BgKeys.backupReminder. */

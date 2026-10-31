@@ -39,6 +39,8 @@ export type { UiGroup, UiTab } from "./tabs";
 export const RECOVERY_KEY = "recovery:pending";
 export const IMPORT_FAILED_KEY = "import:failed";
 export const RECOVERY_HINT_KEY = "recovery:hint";
+/** `BgKeys.sidePanelOpen` (storage.session): window ids with an open side panel. */
+export const SIDEPANEL_OPEN_KEY = "sidepanel:open";
 
 /** Base URL of our placeholder page (unwraps suspended.html tabs). */
 export const placeholderBase = (): string => chrome.runtime.getURL("/suspended.html");
@@ -82,6 +84,8 @@ export const store = {
   settings: signal<Settings>(DEFAULT_SETTINGS),
   recentlyClosed: signal<ClosedTab[]>([]),
   trash: signal<Trash>({ items: [] }),
+  /** Window ids whose side panel is open (worker-published, storage.session). */
+  sidePanelOpen: signal<number[]>([]),
   ready: signal(false),
 };
 
@@ -110,6 +114,11 @@ export const workspaces = computed(() => {
   const i = list.findIndex((m) => m.id === active);
   if (i > 0) list.unshift(...list.splice(i, 1));
   return list;
+});
+/** The current window has its side panel open. */
+export const sidePanelOpenHere = computed(() => {
+  const w = store.windowId.value;
+  return w !== null && store.sidePanelOpen.value.includes(w);
 });
 export const op = computed(() => store.opLive.value ?? store.opRecord.value);
 export const busy = computed(() => op.value !== null || store.pendingSwitch.value !== null);
@@ -164,6 +173,9 @@ function applyChange(key: string, raw: unknown): void {
     s.quicklinksRev.value = sanitizeRev(raw);
   }
 }
+
+const asWindowIds = (x: unknown): number[] =>
+  Array.isArray(x) ? x.filter((i): i is number => typeof i === "number") : [];
 
 async function loadWorkspaces(ids: string[]): Promise<void> {
   const res = await chrome.storage.local.get(
@@ -269,6 +281,11 @@ async function start(): Promise<void> {
   // are applied after them (newer wins).
   let buffered: Array<[string, unknown]> | null = [];
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "session") {
+      const c = changes[SIDEPANEL_OPEN_KEY];
+      if (c) store.sidePanelOpen.value = asWindowIds(c.newValue);
+      return;
+    }
     if (area !== "local") return;
     const list = Object.entries(changes).map(([k, c]): [string, unknown] => [k, c.newValue]);
     if (buffered) buffered.push(...list);
@@ -287,6 +304,14 @@ async function start(): Promise<void> {
     RECOVERY_HINT_KEY,
     Keys.quicklinks,
   ]);
+  void chrome.storage.session
+    ?.get(SIDEPANEL_OPEN_KEY)
+    .then((res) => {
+      // A change that arrived first is newer than this read.
+      if (store.sidePanelOpen.peek().length === 0)
+        store.sidePanelOpen.value = asWindowIds(res[SIDEPANEL_OPEN_KEY]);
+    })
+    .catch(() => {});
   const [w, wins, base] = await Promise.all([
     resolveWindowId(),
     chrome.windows.getAll({ windowTypes: ["normal"] }).catch(() => []),

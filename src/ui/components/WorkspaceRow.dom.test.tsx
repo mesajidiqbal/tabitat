@@ -6,6 +6,11 @@ import type { WorkspaceMeta } from "@/core/model/types";
 
 const switchTo = vi.hoisted(() => vi.fn(async () => true));
 const deleteWorkspace = vi.hoisted(() => vi.fn(async () => {}));
+const parkTab = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("../tabActions", async (orig) => ({
+  ...(await orig<typeof import("../tabActions")>()),
+  parkTab,
+}));
 vi.mock("../actions", async (orig) => ({
   ...(await orig<typeof import("../actions")>()),
   switchTo,
@@ -15,6 +20,7 @@ vi.mock("../actions", async (orig) => ({
 import { setTransport } from "@/messaging/client";
 import type { RpcRequest } from "@/messaging/commands";
 import { useRoving } from "../hooks/useRoving";
+import { TAB_DRAG_TYPE } from "../tabActions";
 import { WorkspaceRow } from "./WorkspaceRow";
 
 const meta = (id: string, name: string): WorkspaceMeta => ({
@@ -33,10 +39,14 @@ function Grid({
   card = false,
   cols,
   metas = METAS,
+  dropTab = false,
+  disabled = false,
 }: {
   card?: boolean;
   cols?: number;
   metas?: WorkspaceMeta[];
+  dropTab?: boolean;
+  disabled?: boolean;
 }) {
   const roving = useRoving(metas.length, cols === undefined ? {} : { columns: () => cols });
   return (
@@ -51,8 +61,9 @@ function Grid({
           elsewhere={false}
           tabCount={2}
           shortcut={i + 1}
-          disabled={false}
+          disabled={disabled}
           card={card}
+          dropTab={dropTab}
         />
       ))}
     </div>
@@ -71,6 +82,7 @@ beforeEach(() => {
   vi.stubGlobal("chrome", { runtime: { getURL: (p: string) => `chrome-extension://x${p}` } });
   switchTo.mockClear();
   deleteWorkspace.mockClear();
+  parkTab.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -207,5 +219,41 @@ describe("WorkspaceRow grid", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("textbox")).toBeNull());
     expect(document.activeElement).toBe(primary(2));
+  });
+});
+
+describe("WorkspaceRow tab drop", () => {
+  const tabDrag = (types: string[] = [TAB_DRAG_TYPE]) => ({
+    dataTransfer: {
+      types,
+      getData: (t: string) => (t === TAB_DRAG_TYPE ? "42" : ""),
+      dropEffect: "",
+    },
+  });
+
+  it("dropping a tab row parks it in that workspace and highlights while over", () => {
+    render(<Grid dropTab />);
+    const row = rows()[1] as HTMLElement;
+    fireEvent.dragOver(row, tabDrag());
+    expect(row.className).toMatch(/dropTarget/);
+    fireEvent.drop(row, tabDrag());
+    expect(parkTab).toHaveBeenCalledExactlyOnceWith(42, "b");
+    expect(row.className).not.toMatch(/dropTarget/);
+  });
+
+  it("ignores drops on the active row, on a disabled row, without dropTab and of other data", () => {
+    const { rerender } = render(<Grid dropTab />);
+    const active = rows()[0] as HTMLElement;
+    fireEvent.dragOver(active, tabDrag());
+    expect(active.className).not.toMatch(/dropTarget/);
+    fireEvent.drop(active, tabDrag());
+    fireEvent.drop(rows()[1] as HTMLElement, tabDrag(["text/plain"]));
+    expect(parkTab).not.toHaveBeenCalled();
+
+    rerender(<Grid dropTab disabled />);
+    fireEvent.drop(rows()[1] as HTMLElement, tabDrag());
+    rerender(<Grid />);
+    fireEvent.drop(rows()[1] as HTMLElement, tabDrag());
+    expect(parkTab).not.toHaveBeenCalled();
   });
 });

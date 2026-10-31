@@ -17,6 +17,7 @@ import { relTime, unsortedDetail } from "../format";
 import type { RovingItem } from "../hooks/useRoving";
 import { IconMore } from "../icons";
 import { store } from "../store";
+import { parkTab, TAB_DRAG_TYPE } from "../tabActions";
 import { colorVar } from "../theme";
 import { ColorSwatches } from "./ColorSwatches";
 import c from "./controls.module.css";
@@ -38,11 +39,16 @@ export interface WorkspaceRowProps {
   shortcut?: number | undefined;
   disabled: boolean;
   card?: boolean;
+  /** Accepts a dragged tab row (popup and side panel lists): drop = park the tab here. */
+  dropTab?: boolean;
 }
+
+const draggingTab = (e: DragEvent) => e.dataTransfer?.types.includes(TAB_DRAG_TYPE) === true;
 
 export function WorkspaceRow(p: WorkspaceRowProps) {
   const { meta } = p;
   const [renaming, setRenaming] = useState(false);
+  const [over, setOver] = useState(false);
   const menuBtn = useRef<HTMLButtonElement | null>(null);
   const cell = useRef<HTMLDivElement | null>(null);
   const unsorted = meta.kind === "unsorted";
@@ -85,6 +91,34 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
     p.item.onKeyDown(e);
   };
 
+  // Parking into the window's own workspace is a no-op; a running switch disables the row.
+  const droppable = !!p.dropTab && !p.active && !p.disabled;
+  const dropHandlers = droppable
+    ? {
+        onDragEnter: (e: DragEvent) => {
+          if (!draggingTab(e)) return;
+          e.preventDefault();
+          setOver(true);
+        },
+        onDragOver: (e: DragEvent) => {
+          if (!draggingTab(e)) return;
+          e.preventDefault();
+          if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+          if (!over) setOver(true);
+        },
+        onDragLeave: (e: DragEvent) => {
+          const to = e.relatedTarget as Node | null;
+          if (!to || !(e.currentTarget as HTMLElement).contains(to)) setOver(false);
+        },
+        onDrop: (e: DragEvent) => {
+          if (!draggingTab(e)) return;
+          e.preventDefault();
+          setOver(false);
+          const id = Number(e.dataTransfer?.getData(TAB_DRAG_TYPE));
+          if (Number.isInteger(id) && id >= 0) void parkTab(id, meta.id);
+        },
+      }
+    : {};
   const count = plural(p.tabCount, "tabsOne", "tabsMany");
   const preview = p.card && unsorted && !p.active;
   const details = [preview ? unsortedDetail(store.wsTabs.value[meta.id]?.tabs, count) : count];
@@ -104,9 +138,17 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
       aria-rowindex={p.rowIndex}
       aria-selected={p.active}
       aria-disabled={p.disabled ? "true" : undefined}
-      class={[s.row, p.card && s.card, p.active && !p.card && s.current].filter(Boolean).join(" ")}
+      class={[
+        s.row,
+        p.card && s.card,
+        p.active && !p.card && s.current,
+        over && droppable && s.dropTarget,
+      ]
+        .filter(Boolean)
+        .join(" ")}
       style={{ "--dot": colorVar(meta.color) }}
       onClick={open}
+      {...dropHandlers}
     >
       <div
         role="gridcell"

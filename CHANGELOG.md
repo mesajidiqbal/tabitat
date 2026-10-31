@@ -6,6 +6,12 @@ All notable changes to Tabitat are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Popup: drag a tab onto a workspace to park it there.
+
+### Changed
+- Popup: the side panel button (and `s`) closes the panel when it is already open.
+
 ## [1.0.0] - 2026-10-31
 
 First release. Two builds: "Tabitat" and "Tabitat New Tab" (adds the new tab override; install

@@ -71,6 +71,7 @@ export function WorkspacesSection(p: { variant: "popup" | "panel"; onExitTop?: (
               shortcut={i < 9 ? i + 1 : undefined}
               disabled={busy.value}
               card={panel}
+              dropTab
             />
           ))}
         </div>

@@ -372,6 +372,18 @@ const BADGE_COLORS: Record<Color, string> = {
 export const SIDEPANEL_PORT_NAME = "tabitat:sidepanel";
 const sidePanelPorts = new Map<number, chrome.runtime.Port>();
 let presenceRegistered = false;
+const sidePanelListeners = new Set<(openWindowIds: number[]) => void>();
+
+function publishSidePanels(): void {
+  const ids = [...sidePanelPorts.keys()].sort((a, b) => a - b);
+  for (const cb of [...sidePanelListeners]) {
+    try {
+      cb(ids);
+    } catch (e) {
+      console.warn("[tabitat] sidePanel listener", e);
+    }
+  }
+}
 
 /** Registers chrome.runtime.onConnect once, synchronously at worker start. */
 function registerSidePanelPresence(): void {
@@ -385,10 +397,13 @@ function registerSidePanelPresence(): void {
       if (typeof id !== "number") return;
       windowId = id;
       sidePanelPorts.set(id, port);
+      publishSidePanels();
     });
     port.onDisconnect.addListener(() => {
-      if (windowId !== null && sidePanelPorts.get(windowId) === port)
+      if (windowId !== null && sidePanelPorts.get(windowId) === port) {
         sidePanelPorts.delete(windowId);
+        publishSidePanels();
+      }
     });
   });
 }
@@ -426,17 +441,27 @@ export function createChromeShell(): ShellPort {
         .catch((e: unknown) => console.warn("[tabitat] sidePanel.open", e));
       return true;
     },
-    toggleSidePanel(windowId) {
+    closeSidePanel(windowId) {
       const port = sidePanelPorts.get(windowId);
-      if (port) {
-        try {
-          port.postMessage({ type: "close" });
-          return true;
-        } catch {
-          sidePanelPorts.delete(windowId);
-        }
+      if (!port) return false;
+      try {
+        port.postMessage({ type: "close" });
+        return true;
+      } catch {
+        sidePanelPorts.delete(windowId);
+        publishSidePanels();
+        return false;
       }
+    },
+    toggleSidePanel(windowId) {
+      if (this.closeSidePanel(windowId)) return true;
       return this.openSidePanel(windowId);
+    },
+    onSidePanelChange(cb) {
+      sidePanelListeners.add(cb);
+      return () => {
+        sidePanelListeners.delete(cb);
+      };
     },
   };
 }

@@ -73,6 +73,7 @@ export const PayloadSchemas = {
   "link.remove": v.object({ workspaceId: Id, linkId: Id }),
   "tabs.park": v.object({ tabId: TabId, workspaceId: Id }),
   "tabs.suspendOthers": v.object({ windowId: WindowId }),
+  "sidepanel.close": v.object({ windowId: WindowId }),
   "tabs.closeDuplicates": v.object({ windowId: v.optional(WindowId) }),
   "tabs.suspend": v.object({ tabId: TabId }),
   "session.restore": v.object({ generation: v.pipe(v.number(), v.integer(), v.minValue(0)) }),

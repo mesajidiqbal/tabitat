@@ -107,6 +107,8 @@ export interface Commands {
   "link.remove": { in: { workspaceId: WorkspaceId; linkId: string }; out: { trashId: string } };
   "tabs.park": { in: { tabId: number; workspaceId: WorkspaceId }; out: SavedLink };
   "tabs.suspendOthers": { in: { windowId: number }; out: number };
+  /** Asks the side panel page of the window to close itself (a no-op when none is open). */
+  "sidepanel.close": { in: { windowId: number }; out: null };
   "tabs.closeDuplicates": { in: { windowId?: number }; out: number };
   /**
    * Discards one tab now (Phase 3). `invalid` when the tab is active, pinned, audible, already

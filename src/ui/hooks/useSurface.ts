@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "@/i18n";
-import { closePopup, newWorkspaceOpen, openSidePanel, switchTo, uiError } from "../actions";
+import { closePopup, newWorkspaceOpen, switchTo, toggleSidePanel, uiError } from "../actions";
 import { openFirstHit, openHit, preloadSearch, searchHits, searchReady } from "../searchLoader";
 import { WS_LIST_ID } from "../sections/WorkspacesSection";
 import { busy, workspaces } from "../store";
@@ -53,7 +53,7 @@ export function useSurface(variant: "popup" | "panel") {
       if (k === "/") focusSearch();
       else if (k >= "1" && k <= "9") switchNth(Number(k) - 1);
       else if (k === "n") newWorkspaceOpen.value = true;
-      else if (k === "s" && popup) openSidePanel();
+      else if (k === "s" && popup) toggleSidePanel();
       else if (k === "Escape" && newWorkspaceOpen.peek()) newWorkspaceOpen.value = false;
       else if (k === "Escape" && popup) closePopup();
       else return;

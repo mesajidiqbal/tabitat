@@ -169,7 +169,15 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
     readyOrRetry,
     start() {
       trackerRef.start();
+      // Fresh worker: no page is known yet (pages reconnect and are published as they identify).
+      let panelWrite: Promise<void> = Promise.resolve();
+      const publishPanels = (ids: number[]) => {
+        panelWrite = panelWrite
+          .then(() => ports.session.set({ [BgKeys.sidePanelOpen]: ids }))
+          .catch((e) => log.warn("[tabitat] sidepanel:open write failed", e));
+      };
       subs.push(
+        ports.shell.onSidePanelChange(publishPanels),
         ports.events.onAlarm((name) => {
           void (services as Services)
             .onAlarm(name)
@@ -185,6 +193,7 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
           await lanes.run([Lane.key(Keys.settings), Lane.key(BgKeys.backupReminder)], pull);
         }),
       );
+      publishPanels([]);
     },
     init() {
       const self = services as Services;
@@ -238,6 +247,8 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
 export const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
   "op.status",
   "system.ping",
+  // Only posts a message to the side panel page; writes no storage.
+  "sidepanel.close",
   // Exports stay available in a degraded worker (they then skip the lastBackupAt stamp).
   "backup.export",
   "backup.exportHtml",
