@@ -15,9 +15,11 @@ import type {
   Note,
   QuickLinks,
   SavedLink,
+  SavedTab,
   Settings,
   TodoList,
   WorkspaceMeta,
+  WorkspaceTabs,
 } from "../core/model/types";
 import { Keys, LIMITS } from "../core/model/types";
 import {
@@ -25,6 +27,8 @@ import {
   classifyUrl,
   isBlankPageUrl,
   normalizeForMatch,
+  parsePlaceholderUrl,
+  sanitizeFavIconUrl,
   unwrapUrl,
 } from "../core/ops/url";
 import { nextLocalUpdatedAt } from "../core/sync/settings";
@@ -261,6 +265,86 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
       return link;
     },
     () => [Lane.wsMeta],
+  );
+
+  /**
+   * Moves a live tab into a workspace (drop on a workspace row). The lanes depend on the tab's
+   * window and on where the workspace is open, which only lookups can tell: resolved here
+   * (holding no lane), then the move runs in [window:<tab's>, key:ws:meta, key:ws:tabs:<id>
+   * (+ window:<owner>)] and re-checks both; a change meanwhile retries once, then `busy`.
+   */
+  const moveToWorkspace = async (
+    tabId: number,
+    workspaceId: string,
+    retries: number,
+  ): Promise<{ moved: "window" | "saved" }> => {
+    const busy = (why: string) => new RpcError("busy", why);
+    const tab = await ports.tabs.get(tabId);
+    if (!tab) throw new RpcError("not_found", `tab ${tabId} not found`);
+    await metaOrThrow(workspaceId);
+    const src = tab.windowId;
+    const owner = await engine.ownerOf(workspaceId);
+    const switching = () => busy("a switch is running for this window or workspace");
+    if (engine.isBusy(src) || (owner !== null && engine.isBusy(owner))) throw switching();
+    const lanes = [Lane.window(src), Lane.wsMeta, Lane.key(Keys.wsTabs(workspaceId))];
+    if (owner !== null) lanes.push(Lane.window(owner));
+    const out = await ctx.lanes.run(lanes, async () => {
+      const cur = await ports.tabs.get(tabId);
+      if (!cur) throw new RpcError("not_found", `tab ${tabId} not found`);
+      if (cur.windowId !== src || (await engine.ownerOf(workspaceId)) !== owner) return null;
+      if (cur.pinned) throw new RpcError("invalid", "pinned tabs stay with their window");
+      const state = await repo.getWindowState(src);
+      if (state?.activeWorkspaceId === workspaceId) {
+        throw new RpcError("invalid", "the tab is already in this workspace");
+      }
+      if ((await engine.isLocked(src)) || (await engine.isSwitching(workspaceId))) {
+        throw switching();
+      }
+      const ws = await repo.getWorkspace(workspaceId);
+      if (!ws) throw new RpcError("not_found", `workspace ${workspaceId} not found`);
+      if (owner !== null) {
+        if (await engine.isLocked(owner)) throw switching();
+        // The tracker follows the move (tabs.onDetached / onAttached) and saves both windows.
+        await ports.tabs.move(tabId, { windowId: owner, index: -1 });
+        return { moved: "window" as const };
+      }
+      const raw = captureUrl(cur);
+      const url = unwrapUrl(raw, ctx.placeholderBase);
+      if (isBlankPageUrl(url) || classifyUrl(url, ctx.classifyOptions()) === "skip") {
+        throw new RpcError("invalid", "this tab's address cannot be saved");
+      }
+      const ph = parsePlaceholderUrl(raw, ctx.placeholderBase);
+      const saved: SavedTab = {
+        id: ports.newId(),
+        url,
+        title: ph ? ph.t || cur.title : cur.title,
+        index: ws.tabs.tabs.reduce((m, t) => Math.max(m, t.index), -1) + 1,
+      };
+      // A placeholder's own favicon is ours, not the site's.
+      const favIconUrl = ph ? undefined : sanitizeFavIconUrl(cur.favIconUrl);
+      if (favIconUrl) saved.favIconUrl = favIconUrl;
+      // Save first, then close (never lose the tab).
+      await repo.setMany({
+        [Keys.wsTabs(workspaceId)]: {
+          ...ws.tabs,
+          tabs: [...ws.tabs.tabs, saved],
+          updatedAt: ports.now(),
+          rev: ws.tabs.rev + 1,
+        } satisfies WorkspaceTabs,
+      });
+      await removeTabsSafely(ports.tabs, [tabId]);
+      return { moved: "saved" as const };
+    });
+    if (out !== null) return out;
+    if (retries > 0) return moveToWorkspace(tabId, workspaceId, retries - 1);
+    throw busy("the tab or the workspace changed during the move; try again");
+  };
+
+  router.register(
+    "tabs.moveToWorkspace",
+    S["tabs.moveToWorkspace"],
+    (p) => moveToWorkspace(p.tabId, p.workspaceId, 1),
+    () => [],
   );
 
   // ---------------------------------------------------------------- tabs

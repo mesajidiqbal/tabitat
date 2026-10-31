@@ -106,6 +106,16 @@ export interface Commands {
   "link.add": { in: { workspaceId: WorkspaceId; url: string; title: string }; out: SavedLink };
   "link.remove": { in: { workspaceId: WorkspaceId; linkId: string }; out: { trashId: string } };
   "tabs.park": { in: { tabId: number; workspaceId: WorkspaceId }; out: SavedLink };
+  /**
+   * Moves a live tab into a workspace. Open in a live window: the tab moves to the end of that
+   * window (`window`). Otherwise it is appended to the workspace's saved tabs and then closed
+   * (`saved`). `invalid` for pinned tabs, the tab's own window's workspace, and (saved) blank or
+   * unrestorable addresses; `busy` while a switch runs in the tab's window or on the workspace.
+   */
+  "tabs.moveToWorkspace": {
+    in: { tabId: number; workspaceId: WorkspaceId };
+    out: { moved: "window" | "saved" };
+  };
   "tabs.suspendOthers": { in: { windowId: number }; out: number };
   /** Asks the side panel page of the window to close itself (a no-op when none is open). */
   "sidepanel.close": { in: { windowId: number }; out: null };

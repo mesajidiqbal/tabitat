@@ -55,6 +55,7 @@ export type FailOp =
   | "tabs.remove"
   | "tabs.update"
   | "tabs.discard"
+  | "tabs.move"
   | "tabs.group"
   | "tabs.updateGroup"
   | "windows.getAll"
@@ -710,6 +711,17 @@ export class FakeBrowser {
             const ids = this.order.get(t.windowId) as number[];
             ids[ids.indexOf(tabId)] = id;
             this.emit("tabReplaced", id, tabId);
+          }),
+        move: (tabId, to) =>
+          gate("tabs.move", { tabId, ...to }, () => {
+            const t = this.tabMap.get(tabId);
+            if (!t) throw new Error(`No tab with id: ${tabId}.`);
+            const index = to.index < 0 ? undefined : to.index;
+            if (t.windowId !== to.windowId) return this.moveTab(tabId, to.windowId, index);
+            const ids = this.order.get(t.windowId) as number[];
+            ids.splice(ids.indexOf(tabId), 1);
+            ids.splice(index === undefined ? ids.length : Math.min(index, ids.length), 0, tabId);
+            this.emit("tabMoved", tabId, { windowId: t.windowId });
           }),
         group: (tabIds, windowId) =>
           gate("tabs.group", { tabIds, windowId }, () => {

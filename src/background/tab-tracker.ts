@@ -16,6 +16,7 @@ import type { LiveGroup, LiveTab, LiveWindow } from "../core/ops/types";
 import {
   captureUrl,
   classifyUrl,
+  isBlankPageUrl,
   parsePlaceholderUrl,
   sanitizeFavIconUrl,
   unwrapUrl,
@@ -531,7 +532,8 @@ export class TabTracker {
   /**
    * Window closed. Its last-known contents (it can no longer be queried) are snapshotted into
    * its workspace: a named workspace keeps them (closed, not deleted); an Unsorted workspace's
-   * tabs go to recently closed and the workspace to the trash.
+   * tabs go to recently closed and the workspace to the trash, or, when it holds nothing worth
+   * restoring, it is deleted without a trash entry.
    */
   async handleWindowRemoved(windowId: number): Promise<void> {
     const p = this.pending.get(windowId);
@@ -564,7 +566,13 @@ export class TabTracker {
       } else {
         const tabs = snap ?? ws?.tabs ?? null;
         const closedAt = ports.now();
-        if (tabs && tabs.tabs.length > 0) {
+        // Nothing worth restoring (no tabs, or only blank / unrestorable ones): the Unsorted
+        // workspace is deleted outright below, without a recently-closed or trash entry.
+        const worthKeeping = (tabs?.tabs ?? []).some(
+          (t) =>
+            !isBlankPageUrl(t.url) && classifyUrl(t.url, this.ctx.classifyOptions()) !== "skip",
+        );
+        if (tabs && worthKeeping) {
           const entries = [...tabs.tabs]
             .sort((a, b) => b.index - a.index)
             .map((t) => {

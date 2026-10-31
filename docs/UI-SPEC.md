@@ -50,9 +50,16 @@ Behaviour
   is empty, `n` new workspace, `s` open / close side panel (the header button
   reads "Close side panel" while this window's panel is open; the worker
   publishes the open windows in `chrome.storage.session` `sidepanel:open`).
-- Drag a tab row onto a workspace row (popup and side panel) to park it there
-  (same as `p`; toast "Parked"). The window's active workspace and rows while a
-  switch runs do not accept the drop. Keyboard path stays `p`.
+- Drag a tab row onto a workspace row (popup and side panel) to move the tab
+  into that workspace (`tabs.moveToWorkspace`; toast "Moved to <workspace>"):
+  when the workspace is open in another window the tab moves to the end of
+  that window (it stays open; auto-save follows the move); otherwise it is
+  appended to the workspace's saved tabs and closed. Pinned tabs and blank or
+  unrestorable addresses are refused; the worker answers `busy` while a switch
+  runs in the tab's window or on the target. The window's active workspace and
+  rows while a switch runs do not accept the drop. Dropping on Saved links
+  still parks the tab as a link (same as `p`; toast "Parked"), and `p` stays
+  the keyboard path for parking.
 
 ## Side panel (min 320 px wide, full height)
 Same sections as the popup, stacked with sticky section headers and more
@@ -71,6 +78,20 @@ command `toggle-side-panel`.
 - Section "Quarantined records" (`corrupt:*`): count + "Download" +
   "Delete".
 - Section "Trash": workspaces/links with restore/purge.
+- Section "Backup and export": JSON backup and bookmarks HTML export.
+- Section "Import backup": the shared `ImportBackup` component
+  (`src/ui/sections/ImportBackup.tsx`), the same as in Options › Data.
+
+## Options page, Data section (`options.html#data`)
+- Group "Backup": export JSON backup and bookmarks HTML (strip query strings
+  option).
+- Group "Import backup" right after the export buttons: `ImportBackup`
+  (Merge / Replace radios, default Merge; file picker; a confirmation step
+  naming the file: "Import" for merge, a two-step "Replace now" for replace;
+  then `backup.import` with the parsed file and the mode, and a result line
+  with the counts and warnings). A failed earlier import (`import:failed`)
+  shows above it with Dismiss. The same component is on the recovery page.
+- Groups "Backup reminder", "Storage and trash", "Reset all settings".
 
 ## Badge
 Action badge text = first letter/emoji of the active workspace for the

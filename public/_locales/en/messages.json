@@ -271,6 +271,15 @@
       }
     }
   },
+  "movedToWorkspace": {
+    "message": "Moved to $NAME$",
+    "description": "Toast after a tab was dropped on a workspace row and moved into it",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
   "closedTab": {
     "message": "Closed “$TITLE$”",
     "placeholders": {
@@ -1288,9 +1297,6 @@
   },
   "optDataBackupLead": {
     "message": "Download your settings, workspaces, notes and todos as one JSON file."
-  },
-  "optDataImport": {
-    "message": "Import a backup on the recovery page"
   },
   "optDataStorage": {
     "message": "Storage and trash"

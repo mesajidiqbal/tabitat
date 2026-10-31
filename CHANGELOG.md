@@ -7,7 +7,14 @@ All notable changes to Tabitat are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- Popup: drag a tab onto a workspace to park it there.
+- Popup: drag a tab onto a workspace to move the tab into that workspace; dropping on Saved links
+  still saves it as a link.
+- Options › Data: import a backup (merge or replace) right below the export buttons; the recovery
+  page keeps its import section.
+
+### Fixed
+- Closing a window whose Unsorted workspace has no restorable tabs no longer leaves an empty
+  "Unsorted (window …)" entry in the trash.
 
 ### Changed
 - Popup: the side panel button (and `s`) closes the panel when it is already open.

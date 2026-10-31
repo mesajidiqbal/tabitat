@@ -217,6 +217,19 @@ describe("tab actions with undo", () => {
     expect(toasts[0]?.message).toBe("Already saved");
   });
 
+  it("moving a tab into a workspace sends tabs.moveToWorkspace and names the workspace", async () => {
+    const { store, moveTabToWorkspace } = await load();
+    store.metas.value = {
+      ws1: { id: "ws1", name: "Work", kind: "named", resources: [] },
+    } as unknown as typeof store.metas.value;
+    reply = { moved: "saved" };
+    await moveTabToWorkspace(3, "ws1");
+    expect(rpc).toEqual([
+      { type: "tabs.moveToWorkspace", payload: { tabId: 3, workspaceId: "ws1" } },
+    ]);
+    expect(toasts[0]?.message).toBe("Moved to Work");
+  });
+
   it("the whitelist toggle sends settings.update with the current rev", async () => {
     const { store, toggleSiteWhitelist } = await load();
     store.settings.value = { ...store.settings.value, rev: 4 };

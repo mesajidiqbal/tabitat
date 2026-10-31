@@ -153,6 +153,59 @@ describe("TabTracker", () => {
     expect(trash?.items[0]).toMatchObject({ kind: "workspace", meta: { id: wsId } });
   });
 
+  it("window closed: an Unsorted workspace with nothing worth restoring is deleted, not trashed", async () => {
+    const h = await setup({
+      windows: [["https://x.example/", "chrome-extension://other/x.html", "chrome://newtab/"]],
+    });
+    const w = h.fake.windowIds()[0] as number;
+    await h.svc.tracker.flush(w);
+    const wsId = stored<WindowState>(h.fake, Keys.window(w))?.activeWorkspaceId as string;
+    expect(tabsOf(h, wsId)).toEqual(["https://x.example/"]);
+    h.fake.closeTab(h.fake.tabsOf(w)[0]?.id as number);
+    await tick(0);
+    expect(tabsOf(h, wsId)).toEqual([]);
+    const closedBefore = stored<ClosedTab[]>(h.fake, Keys.recentlyClosed);
+    h.fake.closeWindow(w);
+    await tick(0);
+    expect(stored(h.fake, Keys.wsMeta(wsId))).toBeUndefined();
+    expect(stored(h.fake, Keys.wsTabs(wsId))).toBeUndefined();
+    expect(stored(h.fake, Keys.window(w))).toBeUndefined();
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).toEqual([]);
+    expect(stored<Trash>(h.fake, Keys.trash)?.items ?? []).toEqual([]);
+    expect(stored<ClosedTab[]>(h.fake, Keys.recentlyClosed)).toEqual(closedBefore);
+  });
+
+  it("window closed without a last-known copy: unrestorable stored Unsorted tabs are not trashed", async () => {
+    const h = await setup();
+    // (after init, whose reconciliation would prune the record of a window that is not live)
+    seedWorkspace(h.fake, "U", ["chrome-extension://other/x.html", "about:blank"], {
+      kind: "unsorted",
+    });
+    h.fake.local.set(Keys.window(999), { activeWorkspaceId: "U", sessionEpoch: "old" });
+    // Window 999 is not live and nothing is known about it: its stored tabs are used.
+    await h.svc.tracker.handleWindowRemoved(999);
+    expect(stored(h.fake, Keys.wsMeta("U"))).toBeUndefined();
+    expect(stored(h.fake, Keys.wsTabs("U"))).toBeUndefined();
+    expect(stored(h.fake, Keys.window(999))).toBeUndefined();
+    expect(stored<Trash>(h.fake, Keys.trash)?.items ?? []).toEqual([]);
+  });
+
+  it("a tab moved to another window (detach + attach) is saved in the new window's workspace only", async () => {
+    const h = await named(["https://a.example/", "https://b.example/"]);
+    const w2 = h.fake.addWindow(["https://c.example/"]);
+    const other = await h.ok("workspace.create", { name: "O", color: "red", fromWindowId: w2 });
+    await tick(1000);
+    const b = h.fake.tabsOf(h.w)[1]?.id as number;
+    await h.fake.ports().tabs.move(b, { windowId: w2, index: -1 });
+    await tick(0);
+    // the detach flushes the old window right away; the attach marks the new one dirty
+    expect(tabsOf(h, h.wsId)).toEqual(["https://a.example/"]);
+    expect(h.svc.tracker.isDirty(w2)).toBe(true);
+    await tick(1000);
+    expect(tabsOf(h, other.id)).toEqual(["https://c.example/", "https://b.example/"]);
+    expect(stored<ClosedTab[]>(h.fake, Keys.recentlyClosed) ?? []).toEqual([]);
+  });
+
   it("window closed: a named workspace stays intact", async () => {
     const h = await named(["https://a.example/", "https://b.example/"]);
     h.fake.closeWindow(h.w);

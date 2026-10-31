@@ -1,21 +1,32 @@
-/** "Import": backup file -> backup.import (merge / replace), with an explicit confirmation. */
+/**
+ * Backup import: backup file -> backup.import (merge / replace), with an explicit confirmation.
+ * Rendered in Options › Data (its own group) and on the recovery page (a card). The heading is
+ * the caller's; a failed earlier import (`import:failed`) is read from storage directly, so the
+ * shared read model (store.ts) is not needed.
+ */
 import { useState } from "preact/hooks";
 import { t } from "@/i18n";
 import { sendEnvelope } from "@/messaging/client";
 import type { ImportReport } from "@/messaging/commands";
-import c from "@/ui/components/controls.module.css";
-import { describeError } from "@/ui/errors";
-import { absTime } from "@/ui/format";
-import { IMPORT_FAILED_KEY, store } from "@/ui/store";
-import s from "./recovery.module.css";
-import { ConfirmButton } from "./shared";
+import { ConfirmButton } from "../components/ConfirmButton";
+import c from "../components/controls.module.css";
+import { describeError } from "../errors";
+import { absTime } from "../format";
+import { useStorageKey } from "../hooks/useStorageKey";
+import { IMPORT_FAILED_KEY } from "../keys";
+import s from "./importBackup.module.css";
 
 type Mode = "merge" | "replace";
 
 type Result = { ok: boolean; text: string; extra?: string } | null;
 
+const asRecord = (raw: unknown): Record<string, unknown> | null =>
+  typeof raw === "object" && raw !== null && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : null;
+
 function FailedImport({ onResult }: { onResult: (r: Result) => void }) {
-  const f = store.importFailed.value;
+  const f = useStorageKey(IMPORT_FAILED_KEY, asRecord).value;
   if (!f) return null;
   const applied = Array.isArray(f.applied) ? f.applied : [];
   return (
@@ -44,7 +55,7 @@ function FailedImport({ onResult }: { onResult: (r: Result) => void }) {
   );
 }
 
-export function ImportSection() {
+export function ImportBackup() {
   const [mode, setMode] = useState<Mode>("merge");
   const [file, setFile] = useState<{ name: string; data: unknown } | null>(null);
   const [result, setResult] = useState<Result>(null);
@@ -89,10 +100,7 @@ export function ImportSection() {
   };
 
   return (
-    <section class={s.card} aria-labelledby="imp-h">
-      <div class={s.cardHead}>
-        <h2 id="imp-h">{t("importTitle")}</h2>
-      </div>
+    <div>
       <FailedImport onResult={setResult} />
       <fieldset class={s.fieldset}>
         <legend>{t("importMode")}</legend>
@@ -100,7 +108,7 @@ export function ImportSection() {
           <label key={m}>
             <input
               type="radio"
-              name="mode"
+              name="import-mode"
               value={m}
               checked={mode === m}
               onChange={() => setMode(m)}
@@ -148,6 +156,6 @@ export function ImportSection() {
           {result.extra && <pre class={s.pre}>{result.extra}</pre>}
         </div>
       )}
-    </section>
+    </div>
   );
 }

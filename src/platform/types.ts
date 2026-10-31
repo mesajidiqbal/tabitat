@@ -54,6 +54,11 @@ export interface TabsPort {
   remove(tabIds: number[]): Promise<void>;
   update(tabId: number, props: { active?: boolean; url?: string; pinned?: boolean }): Promise<void>;
   discard(tabId: number): Promise<void>;
+  /**
+   * Moves a tab (chrome.tabs.move); `index: -1` = the end of the window. A move into another
+   * window fires tabs.onDetached + tabs.onAttached (TabTracker follows both).
+   */
+  move(tabId: number, to: { windowId: number; index: number }): Promise<void>;
   group(tabIds: number[], windowId: number): Promise<number>;
   updateGroup(
     groupId: number,

@@ -1,0 +1,44 @@
+/* Backup import (Options › Data and the recovery page). */
+.muted {
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.notice {
+  margin-top: var(--sp-3);
+  padding: var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  font-size: var(--fs-sm);
+}
+.warn {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+.err {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.pre {
+  max-height: 200px;
+  overflow: auto;
+  font: var(--fs-xs) / 1.4 var(--font-mono);
+  white-space: pre-wrap;
+}
+.fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-4);
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  border: 0;
+}
+.fieldset legend {
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}

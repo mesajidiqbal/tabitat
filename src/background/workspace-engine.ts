@@ -122,6 +122,12 @@ export class WorkspaceEngine {
     return (await this.ctx.repo.getOp(windowId)) !== null;
   }
 
+  /** A switch from or to workspace `id` is running in this worker or persisted (pending). */
+  async isSwitching(id: WorkspaceId): Promise<boolean> {
+    for (const op of this.running.values()) if (op.from === id || op.to === id) return true;
+    return (await this.ctx.repo.listOps()).some((op) => op.from === id || op.to === id);
+  }
+
   lockWindow(windowId: number): void {
     this.locked.add(windowId);
   }

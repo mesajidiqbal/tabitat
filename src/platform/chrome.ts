@@ -180,6 +180,9 @@ export function createTabsPort(): TabsPort {
       // The returned tab has a NEW id (spike S11); TabTracker follows tabs.onReplaced.
       await chrome.tabs.discard(tabId);
     },
+    async move(tabId, to) {
+      await chrome.tabs.move(tabId, { windowId: to.windowId, index: to.index });
+    },
     async group(tabIds, windowId) {
       return chrome.tabs.group({
         tabIds: tabIds as [number, ...number[]],

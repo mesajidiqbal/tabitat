@@ -20,6 +20,7 @@ import type {
 import { DEFAULT_SETTINGS, KEY_PREFIX, Keys } from "@/core/model/types";
 import { isBlankPageUrl } from "@/core/ops/url";
 import { send } from "@/messaging/client";
+import { IMPORT_FAILED_KEY, RECOVERY_HINT_KEY, RECOVERY_KEY, SIDEPANEL_OPEN_KEY } from "./keys";
 import {
   type RecoveryHint,
   sanitizeClosed,
@@ -33,14 +34,13 @@ import type { UiGroup, UiTab } from "./tabs";
 import { duplicateExtras, duplicateGroups as groupDupes, mapGroup, mapTab } from "./tabs";
 import { applyTheme } from "./theme";
 
+export {
+  IMPORT_FAILED_KEY,
+  RECOVERY_HINT_KEY,
+  RECOVERY_KEY,
+  SIDEPANEL_OPEN_KEY,
+} from "./keys";
 export type { UiGroup, UiTab } from "./tabs";
-
-/** Background-owned keys (src/background/keys.ts BgKeys; not imported: it pulls in valibot). */
-export const RECOVERY_KEY = "recovery:pending";
-export const IMPORT_FAILED_KEY = "import:failed";
-export const RECOVERY_HINT_KEY = "recovery:hint";
-/** `BgKeys.sidePanelOpen` (storage.session): window ids with an open side panel. */
-export const SIDEPANEL_OPEN_KEY = "sidepanel:open";
 
 /** Base URL of our placeholder page (unwraps suspended.html tabs). */
 export const placeholderBase = (): string => chrome.runtime.getURL("/suspended.html");

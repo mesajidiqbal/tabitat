@@ -1,6 +1,6 @@
 /**
  * Live-tab actions of the Tabs section (PHASE3 §2, §3, §7): close with undo, close duplicates
- * with undo, suspend, park, and the per-site suspension whitelist. Closing / creating tabs uses
+ * with undo, suspend, park, move to a workspace, and the per-site suspension whitelist. Closing / creating tabs uses
  * chrome.tabs directly (plain browser events the tracker auto-saves); saved state goes through
  * `send()` (ADR-003).
  */
@@ -22,7 +22,10 @@ import {
 
 type Reopen = Pick<UiTab, "url" | "title" | "windowId">;
 
-/** dataTransfer type of a dragged tab row (carries the tab id; dropped on Saved links = park). */
+/**
+ * dataTransfer type of a dragged tab row (carries the tab id; dropped on Saved links = park, on a
+ * workspace row = move into that workspace).
+ */
 export const TAB_DRAG_TYPE = "application/x-tabitat-tab";
 
 /** Where and how one closed tab is reopened. */
@@ -168,6 +171,18 @@ export async function parkTab(tabId: number, workspaceId: string): Promise<void>
   }
   const link = await attempt(() => send("tabs.park", { tabId, workspaceId }));
   if (link) showToast({ message: t("parked", link.title || link.url) });
+}
+
+/**
+ * Moves a live tab into a workspace (drop on a workspace row): into its window when it is open
+ * in one, else into its saved tabs (the tab closes). The toast names the workspace.
+ */
+export async function moveTabToWorkspace(tabId: number, workspaceId: string): Promise<void> {
+  const res = await attempt(() => send("tabs.moveToWorkspace", { tabId, workspaceId }));
+  if (!res) return;
+  const meta = store.metas.peek()[workspaceId];
+  const name = !meta ? "" : meta.kind === "unsorted" ? t("unsortedOther") : meta.name;
+  showToast({ message: t("movedToWorkspace", name) });
 }
 
 /** True when a whitelist entry covers `host` (equal or a parent domain). */

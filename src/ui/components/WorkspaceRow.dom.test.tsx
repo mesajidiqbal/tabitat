@@ -6,9 +6,11 @@ import type { WorkspaceMeta } from "@/core/model/types";
 
 const switchTo = vi.hoisted(() => vi.fn(async () => true));
 const deleteWorkspace = vi.hoisted(() => vi.fn(async () => {}));
+const moveTabToWorkspace = vi.hoisted(() => vi.fn(async () => {}));
 const parkTab = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../tabActions", async (orig) => ({
   ...(await orig<typeof import("../tabActions")>()),
+  moveTabToWorkspace,
   parkTab,
 }));
 vi.mock("../actions", async (orig) => ({
@@ -83,6 +85,7 @@ beforeEach(() => {
   switchTo.mockClear();
   deleteWorkspace.mockClear();
   parkTab.mockClear();
+  moveTabToWorkspace.mockClear();
 });
 afterEach(() => {
   cleanup();
@@ -231,13 +234,14 @@ describe("WorkspaceRow tab drop", () => {
     },
   });
 
-  it("dropping a tab row parks it in that workspace and highlights while over", () => {
+  it("dropping a tab row moves it into that workspace (not parked) and highlights while over", () => {
     render(<Grid dropTab />);
     const row = rows()[1] as HTMLElement;
     fireEvent.dragOver(row, tabDrag());
     expect(row.className).toMatch(/dropTarget/);
     fireEvent.drop(row, tabDrag());
-    expect(parkTab).toHaveBeenCalledExactlyOnceWith(42, "b");
+    expect(moveTabToWorkspace).toHaveBeenCalledExactlyOnceWith(42, "b");
+    expect(parkTab).not.toHaveBeenCalled();
     expect(row.className).not.toMatch(/dropTarget/);
   });
 
@@ -248,12 +252,12 @@ describe("WorkspaceRow tab drop", () => {
     expect(active.className).not.toMatch(/dropTarget/);
     fireEvent.drop(active, tabDrag());
     fireEvent.drop(rows()[1] as HTMLElement, tabDrag(["text/plain"]));
-    expect(parkTab).not.toHaveBeenCalled();
+    expect(moveTabToWorkspace).not.toHaveBeenCalled();
 
     rerender(<Grid dropTab disabled />);
     fireEvent.drop(rows()[1] as HTMLElement, tabDrag());
     rerender(<Grid />);
     fireEvent.drop(rows()[1] as HTMLElement, tabDrag());
-    expect(parkTab).not.toHaveBeenCalled();
+    expect(moveTabToWorkspace).not.toHaveBeenCalled();
   });
 });

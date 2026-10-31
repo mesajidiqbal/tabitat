@@ -7,6 +7,7 @@ import { exportHtmlBackup, exportJsonBackup, useStripQuery } from "../exportActi
 import { absTime } from "../format";
 import { useStorageKey } from "../hooks/useStorageKey";
 import { BackupBanner } from "../sections/BackupBanner";
+import { ImportBackup } from "../sections/ImportBackup";
 import { ConfirmAction, type Line, LineView } from "./actions";
 import { errorLine } from "./errors";
 import { Group, NumberField, Section } from "./fields";
@@ -98,10 +99,10 @@ export function DataSection() {
             />
             <span title={t("stripQueryHint")}>{t("stripQueryStrings")}</span>
           </label>
-          <a class={s.link} href="recovery.html" target="_blank" rel="noopener">
-            {t("optDataImport")}
-          </a>
         </div>
+      </Group>
+      <Group title={t("importTitle")}>
+        <ImportBackup />
       </Group>
       <Group title={t("optBackupGroup")}>
         <NumberField

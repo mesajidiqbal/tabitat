@@ -17,7 +17,7 @@ import { relTime, unsortedDetail } from "../format";
 import type { RovingItem } from "../hooks/useRoving";
 import { IconMore } from "../icons";
 import { store } from "../store";
-import { parkTab, TAB_DRAG_TYPE } from "../tabActions";
+import { moveTabToWorkspace, TAB_DRAG_TYPE } from "../tabActions";
 import { colorVar } from "../theme";
 import { ColorSwatches } from "./ColorSwatches";
 import c from "./controls.module.css";
@@ -39,7 +39,7 @@ export interface WorkspaceRowProps {
   shortcut?: number | undefined;
   disabled: boolean;
   card?: boolean;
-  /** Accepts a dragged tab row (popup and side panel lists): drop = park the tab here. */
+  /** Accepts a dragged tab row (popup and side panel lists): drop = move the tab into it. */
   dropTab?: boolean;
 }
 
@@ -91,7 +91,7 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
     p.item.onKeyDown(e);
   };
 
-  // Parking into the window's own workspace is a no-op; a running switch disables the row.
+  // Moving into the window's own workspace is a no-op; a running switch disables the row.
   const droppable = !!p.dropTab && !p.active && !p.disabled;
   const dropHandlers = droppable
     ? {
@@ -103,7 +103,7 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
         onDragOver: (e: DragEvent) => {
           if (!draggingTab(e)) return;
           e.preventDefault();
-          if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+          if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
           if (!over) setOver(true);
         },
         onDragLeave: (e: DragEvent) => {
@@ -115,7 +115,7 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
           e.preventDefault();
           setOver(false);
           const id = Number(e.dataTransfer?.getData(TAB_DRAG_TYPE));
-          if (Number.isInteger(id) && id >= 0) void parkTab(id, meta.id);
+          if (Number.isInteger(id) && id >= 0) void moveTabToWorkspace(id, meta.id);
         },
       }
     : {};

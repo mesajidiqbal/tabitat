@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Meta, PomodoroState, Trash, WorkspaceMeta } from "../core/model/types";
+import type {
+  Meta,
+  PomodoroState,
+  SwitchOp,
+  Trash,
+  WindowState,
+  WorkspaceMeta,
+  WorkspaceTabs,
+} from "../core/model/types";
 import { Keys } from "../core/model/types";
 import type { CommandType } from "../messaging/commands";
 import { PayloadSchemas } from "../messaging/schemas";
@@ -221,6 +229,124 @@ describe("record commands", () => {
     expect(await h.rpc("tabs.park", { tabId: other, workspaceId: "A" })).toMatchObject({
       code: "invalid",
     });
+  });
+});
+
+describe("tabs.moveToWorkspace", () => {
+  /** Window 1: two tabs, Unsorted. Workspace "A" seeded (not open anywhere). */
+  async function twoTabs(extra: string[] = []) {
+    const h = await setup({
+      windows: [["https://keep.example/", "https://m.example/", ...extra]],
+      before: (f) => seedWorkspace(f, "A", ["https://a.example/"]),
+    });
+    const w = h.fake.windowIds()[0] as number;
+    return Object.assign(h, { w, tab: (i: number) => h.fake.tabsOf(w)[i]?.id as number });
+  }
+
+  it("not open in a window: appends the tab to the saved tabs, then closes it", async () => {
+    const h = await twoTabs();
+    const tab = h.tab(1);
+    const before = stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"));
+    expect(await h.ok("tabs.moveToWorkspace", { tabId: tab, workspaceId: "A" })).toEqual({
+      moved: "saved",
+    });
+    const after = stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"));
+    expect(after?.tabs).toHaveLength(2);
+    expect(after?.tabs[1]).toMatchObject({ url: "https://m.example/", index: 1 });
+    expect(after?.tabs[1]?.group).toBeUndefined();
+    expect(after?.tabs[1]?.id).not.toBe(after?.tabs[0]?.id);
+    expect(after?.rev).toBe((before?.rev ?? 0) + 1);
+    expect(h.fake.hasTab(tab)).toBe(false);
+  });
+
+  it("a placeholder tab is saved with its real URL and title", async () => {
+    const base = "chrome-extension://fakeextensionid/suspended.html";
+    const h = await twoTabs([`${base}#u=${encodeURIComponent("https://p.example/")}&t=P&w=x&s=y`]);
+    await h.ok("tabs.moveToWorkspace", { tabId: h.tab(2), workspaceId: "A" });
+    const saved = stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))?.tabs.at(-1);
+    expect(saved).toMatchObject({ url: "https://p.example/", title: "P" });
+    expect(saved?.favIconUrl).toBeUndefined();
+  });
+
+  it("open in a live window: moves the tab there (it stays open) and the tracker saves both", async () => {
+    const h = await setup({
+      windows: [["https://keep.example/", "https://m.example/"], ["https://b.example/"]],
+    });
+    const [w1, w2] = h.fake.windowIds() as [number, number];
+    const b = await h.ok("workspace.create", { name: "B", color: "blue", fromWindowId: w2 });
+    const tab = h.fake.tabsOf(w1)[1]?.id as number;
+    expect(await h.ok("tabs.moveToWorkspace", { tabId: tab, workspaceId: b.id })).toEqual({
+      moved: "window",
+    });
+    expect(h.fake.calls).toContain("tabs.move");
+    expect(h.fake.tab(tab)?.windowId).toBe(w2);
+    expect(h.fake.urlsOf(w2)).toEqual(["https://b.example/", "https://m.example/"]);
+    expect(h.fake.urlsOf(w1)).toEqual(["https://keep.example/"]);
+    await settle();
+    await h.svc.tracker.flushAll();
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs(b.id))?.tabs.map((t) => t.url)).toEqual([
+      "https://b.example/",
+      "https://m.example/",
+    ]);
+    const u = stored<WindowState>(h.fake, Keys.window(w1))?.activeWorkspaceId as string;
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs(u))?.tabs.map((t) => t.url)).toEqual([
+      "https://keep.example/",
+    ]);
+  });
+
+  it("refuses pinned tabs, the tab's own workspace, blank and unrestorable addresses", async () => {
+    const h = await twoTabs(["chrome://newtab/", "chrome-extension://other/x.html"]);
+    const [blank, foreign, plain] = [h.tab(2), h.tab(3), h.tab(1)];
+    const pinned = h.fake.openTab(h.w, { url: "https://pin.example/", pinned: true });
+    for (const tabId of [pinned, blank, foreign]) {
+      expect(await h.rpc("tabs.moveToWorkspace", { tabId, workspaceId: "A" })).toMatchObject({
+        code: "invalid",
+      });
+      expect(h.fake.hasTab(tabId)).toBe(true);
+    }
+    // the window's own (Unsorted) workspace
+    await h.svc.tracker.flush(h.w);
+    const own = stored<WindowState>(h.fake, Keys.window(h.w))?.activeWorkspaceId as string;
+    expect(await h.rpc("tabs.moveToWorkspace", { tabId: plain, workspaceId: own })).toMatchObject({
+      code: "invalid",
+    });
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))?.tabs).toHaveLength(1);
+    expect(await h.rpc("tabs.moveToWorkspace", { tabId: 9999, workspaceId: "A" })).toMatchObject({
+      code: "not_found",
+    });
+    expect(
+      await h.rpc("tabs.moveToWorkspace", { tabId: plain, workspaceId: "missing" }),
+    ).toMatchObject({ code: "not_found" });
+  });
+
+  it("answers busy while a switch runs in the tab's window or on the workspace", async () => {
+    const h = await twoTabs();
+    const tab = h.tab(1);
+    h.svc.engine.lockWindow(h.w);
+    expect(await h.rpc("tabs.moveToWorkspace", { tabId: tab, workspaceId: "A" })).toMatchObject({
+      code: "busy",
+    });
+    h.svc.engine.unlockWindow(h.w);
+    const op: SwitchOp = {
+      id: "op1",
+      windowId: 777,
+      from: null,
+      to: "A",
+      stage: "opening",
+      sessionEpoch: "old",
+      outgoingTabIds: [],
+      createdTabIds: {},
+      incoming: [],
+      skipped: [],
+      startedAt: 0,
+      attempts: 0,
+    };
+    h.fake.local.set(Keys.opSwitch(777), op);
+    expect(await h.rpc("tabs.moveToWorkspace", { tabId: tab, workspaceId: "A" })).toMatchObject({
+      code: "busy",
+    });
+    expect(h.fake.hasTab(tab)).toBe(true);
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))?.tabs).toHaveLength(1);
   });
 });
 

@@ -3,9 +3,9 @@ import { t } from "@/i18n";
 import { ErrorBoundary } from "@/ui/components/ErrorBoundary";
 import { Toast } from "@/ui/components/Toast";
 import { Logo } from "@/ui/icons";
+import { ImportBackup } from "@/ui/sections/ImportBackup";
 import { useStore } from "@/ui/store";
 import { Data } from "./Data";
-import { ImportSection } from "./ImportSection";
 import { Interrupted } from "./Interrupted";
 import { Quarantine } from "./Quarantine";
 import s from "./recovery.module.css";
@@ -39,7 +39,12 @@ export function App() {
         <Data />
       </ErrorBoundary>
       <ErrorBoundary name={t("importTitle")}>
-        <ImportSection />
+        <section class={s.card} aria-labelledby="imp-h">
+          <div class={s.cardHead}>
+            <h2 id="imp-h">{t("importTitle")}</h2>
+          </div>
+          <ImportBackup />
+        </section>
       </ErrorBoundary>
       <Toast />
     </main>
