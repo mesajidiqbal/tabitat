@@ -70,7 +70,7 @@ composing a 1280×800 image, and are not accepted unmodified.
 
 | Permission | Justification |
 | --- | --- |
-| `tabs` | Reads tab URLs and titles to save workspaces, list and search tabs, and restore them on a switch. The data never leaves the device. |
+| `tabs` | Reads tab URLs and titles to save workspaces, list and search tabs, and restore them on a switch. Tabitat sends nothing; bookmarks you ask it to write are managed and synced by the browser. |
 | `tabGroups` | Saves and restores tab groups (title, color, collapsed) as part of a workspace. |
 | `storage` | Keeps workspaces, todos, notes, quick links and settings in `chrome.storage.local`; optional settings sync uses `chrome.storage.sync` (settings only). |
 | `unlimitedStorage` | Large workspaces and the session history can exceed the default local storage quota; losing saved tabs to a quota error is not acceptable. |
@@ -79,7 +79,7 @@ composing a 1280×800 image, and are not accepted unmodified.
 | `favicon` | Shows site icons from the browser's local favicon cache (no network request). |
 | `notifications` | Announces the end of a pomodoro phase. |
 | `search` | The dashboard search box runs a web search with the user's default search engine, only when the user submits it. |
-| `bookmarks` (optional) | Requested only when the user imports bookmarks as quick links or workspaces, and to save a workspace as a bookmarks folder when the user asks for it; never requested at install. |
+| `bookmarks` (optional) | Requested only on a user action: importing bookmarks (Options, Data), "Save as bookmarks folder" on a workspace menu (popup, side panel), or "Save all workspaces as bookmark folders" (Options, Data). The export creates folders and bookmark nodes under Other bookmarks > Tabitat (full URLs and titles of a workspace's tabs and saved links, or of all named workspaces, are written under Other bookmarks / Tabitat / <name>). Tabitat sends nothing; the browser manages and may sync the bookmarks it wrote, and they stay after uninstall (delete the Tabitat folder in the bookmark manager). The permission can be removed in Options, Data, "Remove bookmarks permission" whichever feature granted it. Never requested at install. |
 
 Host permissions: none. Content scripts: none. Remote code: none; the content security policy
 blocks every network connection from extension pages (`connect-src 'none'`). Incognito: not

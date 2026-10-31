@@ -50,10 +50,19 @@ export function uniqueFolderName(name: string, taken: Iterable<string>): string 
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 
-/** "Other bookmarks": id "2" on Chrome, else the second (then first) child of the tree root. */
+/**
+ * "Other bookmarks": the child typed `other` (`folderType`, Chrome 134+), else id "2", else a
+ * child titled like "Other bookmarks". Never guesses by position (the first child is the
+ * Bookmarks bar on Chrome).
+ */
 export function pickOtherBookmarks(roots: readonly Node[]): Node | undefined {
   const kids = roots[0]?.children ?? [];
-  return kids.find((k) => k.id === "2") ?? kids[1] ?? kids[0];
+  const typed = (k: Node) => (k as Node & { folderType?: string }).folderType === "other";
+  return (
+    kids.find(typed) ??
+    kids.find((k) => k.id === "2") ??
+    kids.find((k) => /other bookmarks/i.test(k.title))
+  );
 }
 
 /** Must run synchronously in a click handler (needs the user gesture). */
@@ -62,7 +71,14 @@ const requestPermission = (): Promise<boolean> =>
 
 export type SaveResult =
   | { kind: "denied" }
-  | { kind: "saved"; bookmarks: number; folders: string[] };
+  | { kind: "saved"; bookmarks: number; folders: string[] }
+  /** A create failed; the workspace folder it left behind was removed. `error` is its text. */
+  | { kind: "failed"; folder: string; error: string }
+  /** Bulk export: `saved` of `total` workspaces were saved before one failed (and was removed). */
+  | { kind: "partial"; saved: number; total: number };
+
+// One export at a time per page: a second click waits for the running one.
+let queue: Promise<unknown> = Promise.resolve();
 
 async function readWorkspaces(ids: readonly string[] | "named") {
   const store = chrome.storage.local;
@@ -88,18 +104,30 @@ async function readWorkspaces(ids: readonly string[] | "named") {
  * Call it synchronously from the click handler: the permission request is the first thing it
  * does, before any await. Throws on browser errors.
  */
-export async function saveWorkspacesAsBookmarks(
+export function saveWorkspacesAsBookmarks(
   ids: readonly string[] | "named",
   pending?: Promise<boolean>,
 ): Promise<SaveResult> {
   // `pending`: a request the caller already made synchronously in its click handler.
-  const granted = await (pending ?? requestPermission());
-  if (!granted) return { kind: "denied" };
+  const granted = pending ?? requestPermission();
+  const run = queue.then(async () => {
+    if (!(await granted)) return { kind: "denied" } as const;
+    return doSave(ids);
+  });
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function doSave(ids: readonly string[] | "named"): Promise<SaveResult> {
   const items = await readWorkspaces(ids);
   const base = chrome.runtime.getURL("/suspended.html");
   const bm = chrome.bookmarks;
   const other = pickOtherBookmarks(await bm.getTree());
-  if (!other) throw new Error("No bookmarks root folder found");
+  if (!other) throw new Error(t("bmNoOther"));
+  const plans = items.map(({ meta, tabs }) => ({
+    name: meta.name,
+    entries: workspaceBookmarkEntries(tabs, meta.resources ?? [], base),
+  }));
   const kids = await bm.getChildren(other.id);
   const root =
     kids.find((k) => k.url === undefined && k.title === ROOT_FOLDER) ??
@@ -107,14 +135,25 @@ export async function saveWorkspacesAsBookmarks(
   const taken = new Set((await bm.getChildren(root.id)).map((k) => k.title));
   let bookmarks = 0;
   const folders: string[] = [];
-  for (const { meta, tabs } of items) {
-    const title = uniqueFolderName(meta.name, taken);
+  for (const { name, entries } of plans) {
+    const title = uniqueFolderName(name, taken);
     taken.add(title);
-    const folder = await bm.create({ parentId: root.id, title });
-    for (const e of workspaceBookmarkEntries(tabs, meta.resources ?? [], base)) {
-      await bm.create({ parentId: folder.id, title: e.title, url: e.url });
-      bookmarks++;
+    let folderId: string | undefined;
+    let added = 0;
+    try {
+      folderId = (await bm.create({ parentId: root.id, title })).id;
+      for (const e of entries) {
+        await bm.create({ parentId: folderId, title: e.title, url: e.url });
+        added++;
+      }
+    } catch (e) {
+      // Remove only the folder created in this run, never the Tabitat root or older folders.
+      if (folderId !== undefined) await bm.removeTree(folderId).catch(() => undefined);
+      return folders.length === 0
+        ? { kind: "failed", folder: title, error: errorText(e) }
+        : { kind: "partial", saved: folders.length, total: plans.length };
     }
+    bookmarks += added;
     folders.push(title);
   }
   return { kind: "saved", bookmarks, folders };
@@ -123,6 +162,8 @@ export async function saveWorkspacesAsBookmarks(
 /** Localized sentence for a result (toast or line text). */
 export function saveResultText(r: SaveResult): string {
   if (r.kind === "denied") return t("bmExportDenied");
+  if (r.kind === "failed") return t("bmNothingSaved", [`${ROOT_FOLDER}/${r.folder}`, r.error]);
+  if (r.kind === "partial") return t("bmSavedPartialAll", [r.saved, r.total]);
   const [only] = r.folders;
   const one = r.bookmarks === 1;
   return r.folders.length === 1 && only !== undefined

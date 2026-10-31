@@ -12,7 +12,7 @@ import c from "./controls.module.css";
 import { ActionsCell } from "./GridCells";
 import { IconButton } from "./IconButton";
 import { Kbd } from "./Kbd";
-import { Menu } from "./Menu";
+import { Menu, type MenuItem } from "./Menu";
 import s from "./rows.module.css";
 
 export interface RowAction {
@@ -26,6 +26,9 @@ export interface RowAction {
   danger?: boolean;
   /** Listed in the row menu only (no hover button). */
   menuOnly?: boolean;
+  /** Menu-only second level (replaces `run`'s effect: `run` is not called from the menu). */
+  submenu?: () => MenuItem[];
+  submenuLabel?: string;
 }
 
 /** Shortcut list for aria-keyshortcuts (Delete, letters, menu keys). */
@@ -67,7 +70,7 @@ export function RowActions(p: {
   item: RovingItem;
 }) {
   if (p.actions.length === 0) return null;
-  const buttons = p.actions.filter((a) => !a.menuOnly);
+  const buttons = p.actions.filter((a) => !a.menuOnly && !a.submenu);
   return (
     <ActionsCell item={p.item} class={s.actions}>
       {buttons.map((a) => (
@@ -99,6 +102,8 @@ export function RowActions(p: {
           disabled: p.disabled,
           hint: a.del ? <Kbd>Del</Kbd> : a.key ? <Kbd>{a.key.toUpperCase()}</Kbd> : undefined,
           onSelect: a.run,
+          submenu: a.submenu,
+          submenuLabel: a.submenuLabel,
         }))}
       />
     </ActionsCell>

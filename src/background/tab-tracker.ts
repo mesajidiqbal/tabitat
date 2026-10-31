@@ -98,6 +98,14 @@ export class TabTracker {
    * may still be on its way): looked up for recently-closed entries.
    */
   private readonly ghosts = new Map<number, LiveTab>();
+  /**
+   * Tabs a command took out of their window's workspace and is about to close (tabId ->
+   * windowId; `forgetTab`): kept out of the last-known copy until their removal arrives, so a
+   * closing window's snapshot does not save them back into the source workspace.
+   */
+  private readonly forgotten = new Map<number, number>();
+  /** Windows that forgetTab left without any known tab: their close snapshot is empty. */
+  private readonly forgotEmpty = new Set<number>();
   private lkWriting: Promise<void> | null = null;
   private readonly subs: Unsubscribe[] = [];
   private closedChain: Promise<void> = Promise.resolve();
@@ -197,11 +205,32 @@ export class TabTracker {
     this.pending.clear();
   }
 
+  /**
+   * A command (tabs.moveToWorkspace) saved `tabId` into another workspace and is about to close
+   * it: the tab leaves the last-known copy of `windowId` now, and a removal of it is not a
+   * "recently closed" tab. When it was the window's last tab, the window's close snapshots an
+   * empty window (the source workspace ends up without it). The caller holds window:<windowId>.
+   */
+  forgetTab(windowId: number, tabId: number): void {
+    this.forgotten.set(tabId, windowId);
+    this.lkDelete(windowId, tabId);
+    if ((this.lk.get(windowId)?.tabs.size ?? 0) === 0) this.forgotEmpty.add(windowId);
+  }
+
+  /** Undoes forgetTab (the tab could not be closed after all). */
+  unforgetTab(windowId: number, tabId: number): void {
+    if (this.forgotten.get(tabId) !== windowId) return;
+    this.forgotten.delete(tabId);
+    this.forgotEmpty.delete(windowId);
+    this.markDirty(windowId);
+  }
+
   /** Replaces the last-known copy of each window (init: from windows.getAll; snapshots). */
   seed(windows: readonly LiveWindow[]): void {
     for (const w of windows) {
       const entry: LkWindow = { tabs: new Map(), groups: new Map() };
-      for (const t of w.tabs) entry.tabs.set(t.id, minimalTab(t));
+      for (const t of w.tabs) if (!this.forgotten.has(t.id)) entry.tabs.set(t.id, minimalTab(t));
+      if (entry.tabs.size > 0) this.forgotEmpty.delete(w.id);
       for (const g of w.groups) entry.groups.set(g.id, { ...g });
       this.lk.set(w.id, entry);
       this.scheduleLkWrite(w.id);
@@ -404,6 +433,8 @@ export class TabTracker {
   }
 
   private lkUpsert(tab: LiveTab, created: boolean): void {
+    if (this.forgotten.has(tab.id)) return;
+    this.forgotEmpty.delete(tab.windowId);
     const w = this.lkWindow(tab.windowId);
     if (created) {
       for (const t of w.tabs.values()) if (t.index >= tab.index) t.index++;
@@ -472,12 +503,15 @@ export class TabTracker {
     if (mem && mem.tabs.size > 0) return { id: windowId, ...this.lkValue(mem) };
     try {
       const cached = await this.ctx.ports.session.get<LastKnownWindow>(BgKeys.lk(windowId));
-      if (cached && Array.isArray(cached.tabs) && cached.tabs.length > 0) {
-        return { id: windowId, tabs: cached.tabs, groups: cached.groups ?? [] };
-      }
+      const tabs = Array.isArray(cached?.tabs)
+        ? cached.tabs.filter((t) => !this.forgotten.has(t.id))
+        : [];
+      if (tabs.length > 0) return { id: windowId, tabs, groups: cached?.groups ?? [] };
     } catch {
       // fall through
     }
+    // Known empty (its last tab was forgotten), not unknown.
+    if (this.forgotEmpty.has(windowId)) return { id: windowId, tabs: [], groups: [] };
     return null;
   }
 
@@ -498,6 +532,13 @@ export class TabTracker {
       const p = this.pending.get(info.windowId);
       if (p) clearTimeout(p.timer);
       this.pending.delete(info.windowId);
+      return;
+    }
+    if (this.forgotten.delete(tabId)) {
+      // Moved into another workspace (forgetTab), not closed: no recently-closed entry.
+      this.lkDelete(info.windowId, tabId);
+      this.ghosts.delete(tabId);
+      await this.flush(info.windowId);
       return;
     }
     const known = await this.lookup(tabId, info.windowId);
@@ -543,6 +584,8 @@ export class TabTracker {
     const last = await this.lastKnownWindow(windowId);
     this.lk.delete(windowId);
     this.lkDirty.delete(windowId);
+    this.forgotEmpty.delete(windowId);
+    for (const [tabId, w] of this.forgotten) if (w === windowId) this.forgotten.delete(tabId);
     const { repo, ports } = this.ctx;
     await this.ctx.lanes.run([...flushLanes(windowId), Lane.wsMeta, Lane.trash], async () => {
       if (await repo.getOp(windowId)) await this.deps.onOrphanedOp?.(windowId);
@@ -561,8 +604,12 @@ export class TabTracker {
           : null;
       const writes: Record<string, unknown> = {};
       if (ws && wsId !== null && ws.meta.kind === "named") {
-        // Never overwrite saved tabs with an empty copy (no last-known info).
-        if (snap && snap !== ws.tabs && snap.tabs.length > 0) writes[Keys.wsTabs(wsId)] = snap;
+        // Never overwrite saved tabs with an empty copy, unless the window is known to have been
+        // emptied (its last tab was moved to another workspace: last-known copy with no tabs).
+        const knownEmpty = last !== null && last.tabs.length === 0;
+        if (snap && snap !== ws.tabs && (snap.tabs.length > 0 || knownEmpty)) {
+          writes[Keys.wsTabs(wsId)] = snap;
+        }
       } else {
         const tabs = snap ?? ws?.tabs ?? null;
         const closedAt = ports.now();

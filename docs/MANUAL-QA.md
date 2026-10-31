@@ -52,6 +52,6 @@ number of tests passed and the Chrome version; see `docs/RELEASE.md`.
 | Q15 | Brave 156.1.98.60 | skip | Tester deferred the Brave run; zip at ~/Downloads/tabitat-1.0.0-chrome.zip |
 | Q16 | Chrome 157.0.8103.79 | pass | First pass: folders imported as saved links only (now a tabs/links choice, tabs by default) and the remove-permission link was hidden until an import (now shown whenever granted). Tester then saw no change after Remove; the page now verifies the removal, reports when the browser kept it, and follows permissions.onRemoved/onAdded. Retested on the new build: pass |
 | Q17 | Chrome 157.0.8103.79 | pass | Also: drop a tab on a workspace row (added during QA) moves the tab there; drop on Saved links saves a link |
-| e2e (local) |  |  | tests passed, Chrome version, commit |
+| e2e (local) | Chrome 157.0.8103.79 | pass | 56 passed (incl. axe suite and the two raw-CDP tests; the smoke raw-CDP test is timing-sensitive under the full parallel run and passed on rerun), on the post-review commit |
 
 Release sign-off: Tabitat version ____ / flavor ____ / date ____ / tester ____

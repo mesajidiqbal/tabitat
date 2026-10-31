@@ -33,7 +33,7 @@ Where it lives:
 - `chrome.storage.session` holds caches that can be rebuilt. The browser's per-page storage
   (`localStorage` for collapsed side panel sections, `sessionStorage` for unsaved note drafts)
   holds interface state.
-- Nothing is stored outside your browser profile, unless you turn settings sync on (see below).
+- Nothing is stored outside your browser profile, unless you turn settings sync on or ask for a bookmarks export (see below). Bookmarks the export writes belong to the browser, which may sync them.
 
 ## What leaves the device
 
@@ -60,6 +60,11 @@ involve the network only because you ask for them:
   they change, which your browser syncs through its own account service under that service's
   privacy policy. Tabitat itself makes no request. Turning sync off leaves the copy already in sync
   storage; Tabitat does not delete it.
+- **Bookmarks export (only when you ask).** "Save as bookmarks folder" (one workspace) and "Save all
+  workspaces as bookmark folders" write the full URLs and titles of a workspace's tabs and saved
+  links, or of all named workspaces, under Other bookmarks / Tabitat / <workspace name>. From then
+  on the browser treats them as ordinary bookmarks and syncs them if bookmark sync is on. Tabitat
+  itself makes no request.
 - **Downloads you start.** Backup JSON and bookmarks-format HTML exports are files saved to your
   computer by the browser. They contain full URLs and titles (and, for JSON, notes and todos), so
   treat them as private. The HTML export has a "Strip query strings" option that removes query and
@@ -78,7 +83,7 @@ involve the network only because you ask for them:
 | `favicon` | Show site icons through the extension's local `_favicon` endpoint, served from the browser's own cache. |
 | `notifications` | Tell you when a pomodoro phase ends. |
 | `search` | Run the dashboard web search with your default search engine. |
-| `bookmarks` (optional) | Requested only when you click "Choose bookmarks..." in Options to import bookmarks as quick links or workspaces, and to save a workspace as a bookmarks folder when you ask for it. While it is granted, the Options page reads your bookmark folders, titles and URLs to show the folder picker; the import copies the titles and URLs of the folders you pick into Tabitat's own storage. You can remove the permission afterwards from the same page. |
+| `bookmarks` (optional) | Requested only when you ask for a feature that needs it: "Choose bookmarks..." in Options, Data (import as quick links or workspaces), "Save as bookmarks folder" on a workspace menu in the popup or side panel, or "Save all workspaces as bookmark folders" in Options, Data. The export creates folders and bookmark nodes under Other bookmarks > Tabitat. While it is granted, the Options page reads your bookmark folders, titles and URLs to show the folder picker; the import copies the titles and URLs of the folders you pick into Tabitat's own storage. You can remove the permission at any time in Options, Data, "Remove bookmarks permission" (one place, whichever feature granted it). |
 
 Tabitat requests no host permissions and has no content scripts, so it cannot read or change the
 content of any web page. `incognito` is set to `not_allowed`: Tabitat does not run in incognito
@@ -88,7 +93,9 @@ windows and never records them.
 
 - **Everything:** remove the extension from `chrome://extensions` (or your browser's equivalent).
   The browser deletes the extension's local storage, IndexedDB and page storage with it. A copy of
-  your settings in sync storage, if you used sync, is not removed by Tabitat.
+  your settings in sync storage, if you used sync, is not removed by Tabitat. Bookmarks Tabitat
+  wrote at your request are ordinary bookmarks and stay after uninstalling; delete the Tabitat
+  folder (under Other bookmarks) in the bookmark manager.
 - **Trash:** Options, Data, "Empty trash", or the recovery page, "Empty trash" or "Delete now" per
   item. Items are purged automatically after 30 days.
 - **A workspace or link:** delete it (it goes to the trash), then empty the trash. Its URLs can

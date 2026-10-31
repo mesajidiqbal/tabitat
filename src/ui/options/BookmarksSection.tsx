@@ -63,9 +63,9 @@ export function BookmarksSection() {
   };
   const open = async () => {
     if (!bookmarksApiAvailable()) return setLine({ ok: false, text: t("optBmUnavailable") });
+    setGranted(true); // open() runs only once the permission is held
     try {
       const folders = await loadFolders();
-      setGranted(true);
       setTree(folders);
       setExpanded(defaultExpanded(folders));
       setSelection(new Set());
@@ -192,6 +192,11 @@ export function BookmarksSection() {
             <button type="button" class={c.btn} onClick={() => void choose()}>
               {t("optBmChoose")}
             </button>
+            {granted && (
+              <button type="button" class={c.link} onClick={() => void drop()}>
+                {t("optBmRemovePerm")}
+              </button>
+            )}
           </div>
         ) : (
           <>

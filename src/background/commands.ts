@@ -4,7 +4,7 @@
  * (spike S10). The others go through the CommandRouter (lanes, busy, validation).
  */
 import type { CommandType, Envelope } from "../messaging/commands";
-import type { CommandTab, ShellPort } from "../platform/events";
+import type { CommandTab, ShellPort, Unsubscribe } from "../platform/events";
 import type { WindowsPort } from "../platform/types";
 
 /** chrome.windows.WINDOW_ID_CURRENT */
@@ -20,15 +20,37 @@ export interface ShortcutDeps {
 }
 
 export class Shortcuts {
+  /** Windows whose side panel page is connected (ShellPort.onSidePanelChange). */
+  private openPanels: readonly number[] = [];
+
   constructor(private readonly deps: ShortcutDeps) {}
+
+  /** Follows which windows have a connected side panel. Registers synchronously. */
+  start(): Unsubscribe {
+    return this.deps.shell.onSidePanelChange((ids) => {
+      this.openPanels = ids;
+    });
+  }
 
   /** Synchronous entry point for chrome.commands.onCommand. Returns the async tail (tests). */
   handle(command: string, tab?: CommandTab): Promise<void> {
     const windowId = tab?.windowId ?? WINDOW_ID_CURRENT;
     switch (command) {
-      case "toggle-side-panel":
-        this.deps.shell.toggleSidePanel(windowId);
-        return Promise.resolve();
+      case "toggle-side-panel": {
+        if (tab) {
+          this.deps.shell.toggleSidePanel(windowId);
+          return Promise.resolve();
+        }
+        // No command tab: no panel port is ever registered under WINDOW_ID_CURRENT, so the
+        // synchronous toggle can only open (in the current window). Opening must happen here,
+        // inside the gesture: sidePanel.open is refused after an await. Closing needs no
+        // gesture, so the window is resolved afterwards and a panel that was already open there
+        // is closed. Only panels open before this command count: one the open above just
+        // connected is left alone.
+        const openBefore = new Set(this.openPanels);
+        this.deps.shell.toggleSidePanel(WINDOW_ID_CURRENT);
+        return this.closeInLastFocused(openBefore);
+      }
       case "open-search":
         if (!this.deps.shell.openPopup()) this.deps.shell.openSidePanel(windowId);
         return Promise.resolve();
@@ -41,6 +63,11 @@ export class Shortcuts {
       default:
         return Promise.resolve();
     }
+  }
+
+  private async closeInLastFocused(openBefore: ReadonlySet<number>): Promise<void> {
+    const w = await this.deps.windows.lastFocused();
+    if (w !== null && openBefore.has(w)) this.deps.shell.closeSidePanel(w);
   }
 
   /** The tab's window when it is a normal one; else the last focused normal window (or null). */

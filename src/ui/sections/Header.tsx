@@ -61,6 +61,7 @@ export function Header(p: { variant: "popup" | "panel"; onSearch: () => void }) 
           </>
         }
         align="start"
+        radioLabel={t("workspaces")}
         items={[
           ...switchItems(),
           {

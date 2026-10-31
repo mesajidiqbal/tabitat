@@ -36,9 +36,10 @@ browser. Tabitat has no account, no server and makes no network requests.
   (which includes Import bookmarks), About.
 - Settings sync is opt-in and carries settings only (never tabs, notes or todos).
 - Bookmarks import (Options › Data) is optional: it asks for the `bookmarks` permission only when you start it and
-  turns folders into quick links or workspaces.
+  turns folders into quick links or workspaces. Remove the permission in Options › Data.
 - Workspaces can be saved as bookmark folders (Other bookmarks › Tabitat) from the workspace menu
-  or Options › Data; this asks for the same optional `bookmarks` permission.
+  or Options › Data; the popup, side panel and Options each ask for the same optional `bookmarks`
+  permission when you use them.
 - Data: JSON backup, bookmarks-format HTML export, backup reminder, trash, storage used, reset
   settings.
 

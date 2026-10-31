@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   Meta,
   PomodoroState,
@@ -13,6 +13,7 @@ import type { CommandType } from "../messaging/commands";
 import { PayloadSchemas } from "../messaging/schemas";
 import { badgeText } from "./badge";
 import { BgKeys } from "./keys";
+import { PANEL_SETTLE_MS } from "./services";
 import { seedWorkspace, settle, setup, stored } from "./testing/harness";
 
 const todo = (id: string) => ({ id, text: id, done: false, order: 0, createdAt: 1 });
@@ -294,6 +295,78 @@ describe("tabs.moveToWorkspace", () => {
     ]);
   });
 
+  it("moving a window's only tab: the window closes and the source workspace keeps nothing", async () => {
+    const h = await setup({
+      windows: [["https://only.example/"], ["https://other.example/"]],
+      before: (f) => seedWorkspace(f, "B", ["https://b.example/"]),
+    });
+    const w1 = h.fake.windowIds()[0] as number;
+    const alpha = await h.ok("workspace.create", { name: "Alpha", color: "red", fromWindowId: w1 });
+    await settle();
+    await h.svc.tracker.flushAll();
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs(alpha.id))?.tabs.map((t) => t.url)).toEqual([
+      "https://only.example/",
+    ]);
+    const tab = h.fake.tabsOf(w1)[0]?.id as number;
+    expect(await h.ok("tabs.moveToWorkspace", { tabId: tab, workspaceId: "B" })).toEqual({
+      moved: "saved",
+    });
+    await settle();
+    expect(h.fake.windowIds()).not.toContain(w1);
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs("B"))?.tabs.map((t) => t.url)).toEqual([
+      "https://b.example/",
+      "https://only.example/",
+    ]);
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs(alpha.id))?.tabs).toEqual([]);
+    // A move is not a close: no recently-closed entry.
+    const closed = (stored<Array<{ url: string }>>(h.fake, Keys.recentlyClosed) ?? []).map(
+      (c) => c.url,
+    );
+    expect(closed).not.toContain("https://only.example/");
+  });
+
+  it("a retry after a failed close does not save the tab twice", async () => {
+    const h = await twoTabs();
+    const tab = h.tab(1);
+    h.fake.failNext("tabs.remove");
+    expect(await h.rpc("tabs.moveToWorkspace", { tabId: tab, workspaceId: "A" })).toMatchObject({
+      ok: false,
+    });
+    expect(h.fake.hasTab(tab)).toBe(true);
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))?.tabs).toHaveLength(2);
+    const rev = stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))?.rev;
+    expect(await h.ok("tabs.moveToWorkspace", { tabId: tab, workspaceId: "A" })).toEqual({
+      moved: "saved",
+    });
+    expect(h.fake.hasTab(tab)).toBe(false);
+    const after = stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"));
+    expect(after?.tabs.map((t) => t.url)).toEqual(["https://a.example/", "https://m.example/"]);
+    expect(after?.rev).toBe(rev);
+  });
+
+  it("a placeholder of another workspace moved into a live window is re-stamped and kept there", async () => {
+    const base = "chrome-extension://fakeextensionid/suspended.html";
+    const ph = `${base}#u=${encodeURIComponent("https://p.example/")}&t=P&w=A&s=A-t1`;
+    const h = await setup({
+      windows: [["https://keep.example/", ph], ["https://b.example/"]],
+      before: (f) => seedWorkspace(f, "A", ["https://a.example/", "https://p.example/"]),
+    });
+    const [w1, w2] = h.fake.windowIds() as [number, number];
+    const b = await h.ok("workspace.create", { name: "B", color: "blue", fromWindowId: w2 });
+    const tab = h.fake.tabsOf(w1)[1]?.id as number;
+    expect(await h.ok("tabs.moveToWorkspace", { tabId: tab, workspaceId: b.id })).toEqual({
+      moved: "window",
+    });
+    expect(h.fake.tab(tab)?.windowId).toBe(w2);
+    expect(h.fake.tab(tab)?.url).toContain(`w=${b.id}`);
+    await settle();
+    await h.svc.tracker.flushAll();
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs(b.id))?.tabs).toEqual([
+      expect.objectContaining({ url: "https://b.example/" }),
+      expect.objectContaining({ url: "https://p.example/", title: "P" }),
+    ]);
+  });
+
   it("refuses pinned tabs, the tab's own workspace, blank and unrestorable addresses", async () => {
     const h = await twoTabs(["chrome://newtab/", "chrome-extension://other/x.html"]);
     const [blank, foreign, plain] = [h.tab(2), h.tab(3), h.tab(1)];
@@ -489,11 +562,28 @@ describe("shortcuts and badge", () => {
     expect(h.fake.sidePanelOpened).toEqual([w]);
   });
 
+  it("toggle-side-panel without a command tab opens at once, or closes the focused window's open panel", async () => {
+    const h = await setup({ windows: [["https://a.example/"], ["https://b.example/"]] });
+    const [w1, w2] = h.fake.windowIds() as [number, number];
+    h.fake.focusedWindowId = w2;
+    // No panel open: opens synchronously (current window) and closes nothing.
+    h.fake.fireCommand("toggle-side-panel");
+    expect(h.fake.sidePanelOpened).toEqual([-2]);
+    // The panel the open just created connects before the window lookup answers: kept.
+    h.fake.setSidePanelPresent(w2, true);
+    await settle();
+    expect(h.fake.sidePanelClosed).toEqual([]);
+    // Open in the last focused window (and in another one): only the focused one closes.
+    h.fake.setSidePanelPresent(w1, true);
+    h.fake.fireCommand("toggle-side-panel");
+    await settle();
+    expect(h.fake.sidePanelClosed).toEqual([w2]);
+    expect(h.fake.sidePanelPresent.has(w1)).toBe(true);
+  });
+
   it("publishes the open side panel windows to storage.session on every change", async () => {
     const h = await setup({ windows: [["https://a.example/"], ["https://b.example/"]] });
     const [w1, w2] = h.fake.windowIds() as [number, number];
-    await settle();
-    expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([]);
     h.fake.setSidePanelPresent(w2, true);
     h.fake.setSidePanelPresent(w1, true);
     await settle();
@@ -501,10 +591,43 @@ describe("shortcuts and badge", () => {
     h.fake.setSidePanelPresent(w1, false);
     await settle();
     expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w2]);
-    // A restarted worker starts from an empty list until pages reconnect.
-    await h.restart();
-    await settle();
-    expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([]);
+  });
+
+  describe("a fresh worker and the stored side panel list", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("keeps the previous list while pages reconnect; [] only if none reports in time", async () => {
+      const h = await setup({ windows: [["https://a.example/"], ["https://b.example/"]] });
+      const [w1, w2] = h.fake.windowIds() as [number, number];
+      await vi.advanceTimersByTimeAsync(PANEL_SETTLE_MS);
+      expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([]); // nothing reported: none open
+      h.fake.setSidePanelPresent(w1, true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w1]);
+
+      // Restart: the stored list is left as is (no flap to []); the reconnecting page publishes.
+      await h.restart();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w1]);
+      h.fake.setSidePanelPresent(w2, true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w1, w2].sort((a, b) => a - b));
+      await vi.advanceTimersByTimeAsync(PANEL_SETTLE_MS);
+      expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w1, w2].sort((a, b) => a - b));
+
+      // Restart with no page reconnecting (they were closed meanwhile): [] after the delay.
+      h.fake.sidePanelPresent.clear();
+      await h.restart();
+      await vi.advanceTimersByTimeAsync(PANEL_SETTLE_MS - 1);
+      expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([w1, w2].sort((a, b) => a - b));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(h.fake.session.get(BgKeys.sidePanelOpen)).toEqual([]);
+    });
   });
 
   it("sidepanel.close asks the connected panel to close; a no-op otherwise", async () => {

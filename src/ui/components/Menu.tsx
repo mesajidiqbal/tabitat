@@ -4,6 +4,7 @@
  */
 import { type ComponentChildren, Fragment, type Ref } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { t } from "@/i18n";
 import s from "./Menu.module.css";
 
 export interface MenuItem {
@@ -17,6 +18,16 @@ export interface MenuItem {
   checked?: boolean;
   /** Draws a separator above the item. */
   separatorBefore?: boolean;
+  /**
+   * Makes the item open a second level: selecting it replaces the list with these items (a
+   * "Back" item first), the menu stays open and focus moves to the first item. Escape or Back
+   * returns to the first level. `onSelect` is not called.
+   */
+  submenu?: () => MenuItem[];
+  /** Accessible name of the second level (default: the item's label). */
+  submenuLabel?: string;
+  /** Run `onSelect` without closing the menu. */
+  keepOpen?: boolean;
 }
 
 export interface MenuProps {
@@ -33,18 +44,35 @@ export interface MenuProps {
   align?: "start" | "end";
   /** Class of the wrapper around trigger + popover (default: inline-flex). */
   wrapClass?: string;
+  /** Accessible name of the `role="group"` that wraps the radio (checked) items. */
+  radioLabel?: string;
   /** Where focus goes when the menu closes (default: the trigger). */
   returnFocus?: () => void;
 }
 
-const ITEMS = '[role^="menuitem"]:not([aria-disabled="true"])';
+// Disabled items stay in the arrow order so their hint is announced; they just do nothing.
+const ITEMS = '[role^="menuitem"]';
+
+/** Splits items into runs: consecutive radio items form one group, the rest stay flat. */
+function segments(items: MenuItem[]) {
+  const out: Array<{ radio: boolean; start: number; items: MenuItem[] }> = [];
+  items.forEach((it, i) => {
+    const radio = it.checked !== undefined;
+    const last = out[out.length - 1];
+    if (last && last.radio === radio && !it.separatorBefore) last.items.push(it);
+    else out.push({ radio, start: i, items: [it] });
+  });
+  return out;
+}
 
 export function Menu(p: MenuProps) {
   const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null);
   const btn = useRef<HTMLButtonElement | null>(null);
   const pop = useRef<HTMLDivElement>(null);
+  const [sub, setSub] = useState<{ label: string; items: MenuItem[] } | null>(null);
   const close = (refocus = true) => {
     setPos(null);
+    setSub(null);
     if (refocus) (p.returnFocus ?? (() => btn.current?.focus()))();
   };
   const toggle = () => {
@@ -76,6 +104,64 @@ export function Menu(p: MenuProps) {
     document.addEventListener("mousedown", onDown, true);
     return () => document.removeEventListener("mousedown", onDown, true);
   }, [pos !== null]);
+  // Second level opened or left: focus its first item.
+  const firstRun = useRef(true);
+  useLayoutEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    pop.current?.querySelector<HTMLElement>(ITEMS)?.focus();
+  }, [sub]);
+  const back: MenuItem = { label: t("menuBack"), onSelect: () => setSub(null), keepOpen: true };
+  const shown = sub ? [back, ...sub.items] : p.items;
+  const renderItem = (it: MenuItem, i: number) => {
+    const onClick = () => {
+      if (it.disabled) return;
+      if (it.submenu) return setSub({ label: it.submenuLabel ?? it.label, items: it.submenu() });
+      if (it.keepOpen) return it.onSelect();
+      close();
+      it.onSelect();
+    };
+    const cls = `${s.item} ${it.danger ? s.dangerItem : ""}`;
+    const disabled = it.disabled ? ("true" as const) : undefined;
+    const body = (
+      <>
+        {it.icon}
+        <span>{it.label}</span>
+        {it.hint}
+      </>
+    );
+    return (
+      <Fragment key={`${i}:${it.label}`}>
+        {it.separatorBefore && <div class={s.sep} />}
+        {it.checked === undefined ? (
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            aria-disabled={disabled}
+            class={cls}
+            onClick={onClick}
+          >
+            {body}
+          </button>
+        ) : (
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={it.checked}
+            tabIndex={-1}
+            aria-disabled={disabled}
+            class={cls}
+            onClick={onClick}
+          >
+            {body}
+          </button>
+        )}
+      </Fragment>
+    );
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     const list = [...(pop.current?.querySelectorAll<HTMLElement>(ITEMS) ?? [])];
     const i = list.indexOf(document.activeElement as HTMLElement);
@@ -83,7 +169,7 @@ export function Menu(p: MenuProps) {
     else if (e.key === "ArrowUp") list[(i - 1 + list.length) % list.length]?.focus();
     else if (e.key === "Home") list[0]?.focus();
     else if (e.key === "End") list[list.length - 1]?.focus();
-    else if (e.key === "Escape") close();
+    else if (e.key === "Escape") sub ? setSub(null) : close();
     else if (e.key === "Tab") close(false);
     else return;
     if (e.key !== "Tab") e.preventDefault();
@@ -120,7 +206,7 @@ export function Menu(p: MenuProps) {
         <div
           ref={pop}
           role="menu"
-          aria-label={p.label}
+          aria-label={sub ? sub.label : p.label}
           class={s.menu}
           style={{
             top: `${pos.top}px`,
@@ -128,31 +214,18 @@ export function Menu(p: MenuProps) {
           }}
           onKeyDown={onKeyDown}
         >
-          {p.items.map((it, i) => (
-            <Fragment key={`${i}:${it.label}`}>
-              {it.separatorBefore && <div class={s.sep} />}
-              {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is menuitemradio whenever aria-checked is set */}
-              <button
-                type="button"
-                role={it.checked === undefined ? "menuitem" : "menuitemradio"}
-                aria-checked={it.checked === undefined ? undefined : it.checked}
-                tabIndex={-1}
-                aria-disabled={it.disabled ? "true" : undefined}
-                class={`${s.item} ${it.danger ? s.dangerItem : ""}`}
-                onClick={() => {
-                  if (it.disabled) return;
-                  close();
-                  it.onSelect();
-                }}
-              >
-                {it.icon}
-                <span>{it.label}</span>
-                {it.hint}
-              </button>
-            </Fragment>
-          ))}
-          {p.extra && <div class={s.sep} />}
-          {p.extra?.(() => close())}
+          {segments(shown).map((seg) =>
+            seg.radio ? (
+              // biome-ignore lint/a11y/useSemanticElements: a fieldset inside role=menu is not valid
+              <div key={seg.start} role="group" aria-label={p.radioLabel}>
+                {seg.items.map((it, j) => renderItem(it, seg.start + j))}
+              </div>
+            ) : (
+              seg.items.map((it, j) => renderItem(it, seg.start + j))
+            ),
+          )}
+          {p.extra && !sub && <div class={s.sep} />}
+          {!sub && p.extra?.(() => close())}
         </div>
       )}
     </span>

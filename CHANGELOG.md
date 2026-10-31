@@ -22,6 +22,9 @@ All notable changes to Tabitat are recorded here. The format follows
 ### Fixed
 - Options › Bookmarks: "Remove bookmarks permission" shows whenever the permission is granted, and
   a hint explains the disabled Import button when nothing is selected.
+- Saving bookmarks folders: a failure part-way removes the half-written folder and reports it
+  ("Nothing was saved to Tabitat/<name>", or "Saved K of N workspaces" for the bulk button);
+  exports run one at a time, and Other bookmarks is never guessed by position.
 - Pomodoro: the round counter restarts at 1 after a long break.
 - Closing a window whose Unsorted workspace has no restorable tabs no longer leaves an empty
   "Unsorted (window …)" entry in the trash.

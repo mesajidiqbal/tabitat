@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "@/core/model/types";
 
@@ -87,6 +87,42 @@ describe("Options › Data: import backup", () => {
       expect(sendEnvelope).toHaveBeenCalledWith("backup.import", { file: data, mode: "merge" }),
     );
     await screen.findByText(/Imported 2 workspaces/);
+  });
+
+  it("replace mode uses an inline confirmation group, and a new file resets it", async () => {
+    sendEnvelope.mockResolvedValue({
+      ok: true,
+      value: { workspaces: 1, todos: 0, notes: 0, quicklinks: 0, warnings: [] },
+    });
+    renderData();
+    fireEvent.click(screen.getByRole("radio", { name: /^Replace/ }));
+    const data = { format: "tabitat-backup", version: 1, data: { workspaces: [] } };
+    const pick = (name: string) =>
+      chooseFile(new File([JSON.stringify(data)], name, { type: "application/json" }));
+    pick("one.json");
+    await screen.findByText(/one\.json/);
+    fireEvent.click(screen.getByRole("button", { name: "Replace my data" }));
+    const group = screen.getByRole("group", { name: /Replace all your data/ });
+    expect(document.activeElement).toBe(within(group).getByRole("button", { name: "Cancel" }));
+    // Escape cancels
+    fireEvent.keyDown(group, { key: "Escape" });
+    expect(screen.queryByRole("group", { name: /Replace all your data/ })).toBeNull();
+    // arm again, then choose another file: the confirmation resets
+    fireEvent.click(screen.getByRole("button", { name: "Replace my data" }));
+    expect(screen.getByRole("group", { name: /Replace all your data/ })).toBeTruthy();
+    pick("two.json");
+    await screen.findByText(/two\.json/);
+    expect(screen.queryByRole("group", { name: /Replace all your data/ })).toBeNull();
+    expect(sendEnvelope).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Replace my data" }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Replace all your data/ })).getByRole("button", {
+        name: "Confirm",
+      }),
+    );
+    await waitFor(() =>
+      expect(sendEnvelope).toHaveBeenCalledWith("backup.import", { file: data, mode: "replace" }),
+    );
   });
 
   it("a file that is not JSON is refused without calling the worker", async () => {

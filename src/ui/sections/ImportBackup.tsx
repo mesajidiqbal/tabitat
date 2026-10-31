@@ -4,16 +4,16 @@
  * the caller's; a failed earlier import (`import:failed`) is read from storage directly, so the
  * shared read model (store.ts) is not needed.
  */
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { t } from "@/i18n";
 import { sendEnvelope } from "@/messaging/client";
 import type { ImportReport } from "@/messaging/commands";
-import { ConfirmButton } from "../components/ConfirmButton";
 import c from "../components/controls.module.css";
 import { describeError } from "../errors";
 import { absTime } from "../format";
 import { useStorageKey } from "../hooks/useStorageKey";
 import { IMPORT_FAILED_KEY } from "../keys";
+import { ConfirmAction } from "../options/actions";
 import s from "./importBackup.module.css";
 
 type Mode = "merge" | "replace";
@@ -57,7 +57,8 @@ function FailedImport({ onResult }: { onResult: (r: Result) => void }) {
 
 export function ImportBackup() {
   const [mode, setMode] = useState<Mode>("merge");
-  const [file, setFile] = useState<{ name: string; data: unknown } | null>(null);
+  const [file, setFile] = useState<{ name: string; data: unknown; seq: number } | null>(null);
+  const seq = useRef(0);
   const [result, setResult] = useState<Result>(null);
   const [busy, setBusy] = useState(false);
 
@@ -68,7 +69,7 @@ export function ImportBackup() {
     setResult(null);
     if (!f) return;
     try {
-      setFile({ name: f.name, data: JSON.parse(await f.text()) as unknown });
+      setFile({ name: f.name, data: JSON.parse(await f.text()) as unknown, seq: ++seq.current });
     } catch {
       setFile(null);
       setResult({ ok: false, text: t("importNotJson") });
@@ -128,9 +129,11 @@ export function ImportBackup() {
           </p>
           <div class={s.actions}>
             {mode === "replace" ? (
-              <ConfirmButton
+              // keyed by file and mode: choosing another file resets an open confirmation
+              <ConfirmAction
+                key={`${file.seq}:${mode}`}
                 label={t("replaceNow")}
-                confirm={t("confirmReplaceNow")}
+                prompt={t("confirmReplaceNow")}
                 disabled={busy}
                 onConfirm={() => void run()}
               />

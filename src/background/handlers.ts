@@ -23,6 +23,7 @@ import type {
 } from "../core/model/types";
 import { Keys, LIMITS } from "../core/model/types";
 import {
+  buildPlaceholderUrl,
   captureUrl,
   classifyUrl,
   isBlankPageUrl,
@@ -304,6 +305,14 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
       if (!ws) throw new RpcError("not_found", `workspace ${workspaceId} not found`);
       if (owner !== null) {
         if (await engine.isLocked(owner)) throw switching();
+        // A placeholder stamped with another workspace would be a foreign placeholder in the
+        // destination window, which its snapshot drops: re-stamp it for the destination first.
+        // Its saved id (`s`) belongs to the old workspace and is cleared.
+        const ph = parsePlaceholderUrl(captureUrl(cur), ctx.placeholderBase);
+        if (ph && ph.w !== workspaceId) {
+          const url = buildPlaceholderUrl(ctx.placeholderBase, { ...ph, w: workspaceId, s: "" });
+          await ports.tabs.update(tabId, { url });
+        }
         // The tracker follows the move (tabs.onDetached / onAttached) and saves both windows.
         await ports.tabs.move(tabId, { windowId: owner, index: -1 });
         return { moved: "window" as const };
@@ -323,16 +332,31 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
       // A placeholder's own favicon is ours, not the site's.
       const favIconUrl = ph ? undefined : sanitizeFavIconUrl(cur.favIconUrl);
       if (favIconUrl) saved.favIconUrl = favIconUrl;
-      // Save first, then close (never lose the tab).
-      await repo.setMany({
-        [Keys.wsTabs(workspaceId)]: {
-          ...ws.tabs,
-          tabs: [...ws.tabs.tabs, saved],
-          updatedAt: ports.now(),
-          rev: ws.tabs.rev + 1,
-        } satisfies WorkspaceTabs,
-      });
-      await removeTabsSafely(ports.tabs, [tabId]);
+      // Save first, then close (never lose the tab). Already saved there (a retry after the
+      // close failed, or the same page saved before): no second copy, the tab is still closed.
+      const key = normalizeForMatch(url);
+      if (
+        !ws.tabs.tabs.some((t) => normalizeForMatch(unwrapUrl(t.url, ctx.placeholderBase)) === key)
+      ) {
+        await repo.setMany({
+          [Keys.wsTabs(workspaceId)]: {
+            ...ws.tabs,
+            tabs: [...ws.tabs.tabs, saved],
+            updatedAt: ports.now(),
+            rev: ws.tabs.rev + 1,
+          } satisfies WorkspaceTabs,
+        });
+      }
+      // The source window's last-known copy drops the tab before it closes: when it is the
+      // window's last tab, Chrome closes the window and the tracker's close snapshot must not
+      // write it back into the source workspace (we hold window:<src>).
+      s.tracker.forgetTab(src, tabId);
+      try {
+        await removeTabsSafely(ports.tabs, [tabId]);
+      } catch (e) {
+        s.tracker.unforgetTab(src, tabId);
+        throw e;
+      }
       return { moved: "saved" as const };
     });
     if (out !== null) return out;

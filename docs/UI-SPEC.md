@@ -52,6 +52,9 @@ Behaviour
   is empty, `n` new workspace, `s` open / close side panel (the header button
   reads "Close side panel" while this window's panel is open; the worker
   publishes the open windows in `chrome.storage.session` `sidepanel:open`).
+- Keyboard path: a tab row's "..." menu has "Move to workspace...", a second menu level (named
+  first, then Unsorted of other windows, the active workspace excluded, "Back" first; Escape or
+  Back returns) that runs the same command. Disabled menu items stay focusable and do nothing.
 - Drag a tab row onto a workspace row (popup and side panel) to move the tab
   into that workspace (`tabs.moveToWorkspace`; toast "Moved to <workspace>"):
   when the workspace is open in another window the tab moves to the end of

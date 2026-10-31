@@ -65,6 +65,9 @@ export interface Services {
   stop(): void;
 }
 
+/** How long a fresh worker waits for side panel pages to reconnect before publishing none. */
+export const PANEL_SETTLE_MS = 1500;
+
 export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Services {
   const log = opts.log ?? console;
   const repo = new Repository(ports.local, ports.now, log);
@@ -169,15 +172,27 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
     readyOrRetry,
     start() {
       trackerRef.start();
-      // Fresh worker: no page is known yet (pages reconnect and are published as they identify).
+      // Fresh worker: no page is known yet. Open panels reconnect within ~500 ms and are
+      // published as they identify; until then the stored list (the previous worker's) is left
+      // as it is, so the popup does not flap to "Open side panel". If no page has reported by
+      // PANEL_SETTLE_MS, none is open: [] is published.
       let panelWrite: Promise<void> = Promise.resolve();
+      let panelsReported = false;
       const publishPanels = (ids: number[]) => {
+        panelsReported = true;
         panelWrite = panelWrite
           .then(() => ports.session.set({ [BgKeys.sidePanelOpen]: ids }))
           .catch((e) => log.warn("[tabitat] sidepanel:open write failed", e));
       };
       subs.push(
         ports.shell.onSidePanelChange(publishPanels),
+        shortcuts.start(),
+        (() => {
+          const timer = setTimeout(() => {
+            if (!panelsReported) publishPanels([]);
+          }, PANEL_SETTLE_MS);
+          return () => clearTimeout(timer);
+        })(),
         ports.events.onAlarm((name) => {
           void (services as Services)
             .onAlarm(name)
@@ -193,7 +208,6 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
           await lanes.run([Lane.key(Keys.settings), Lane.key(BgKeys.backupReminder)], pull);
         }),
       );
-      publishPanels([]);
     },
     init() {
       const self = services as Services;

@@ -63,6 +63,16 @@ describe("pomodoro machine", () => {
     });
   });
 
+  it("lowering roundsBeforeLong mid-cycle takes effect at the next work completion", () => {
+    // Round 3 of 4: the setting drops to 2 (already passed), so this work ends in a long break.
+    const lowered = { ...p, roundsBeforeLong: 2 };
+    const s = complete({ phase: "work", endsAt: 0, round: 3 }, lowered, NOW);
+    expect(s).toMatchObject({ phase: "longBreak", round: 3 });
+    expect(complete(s, lowered, NOW)).toMatchObject({ phase: "work", round: 1 });
+    // Raising it again keeps counting: round 3 of 4 is a short break.
+    expect(complete({ phase: "work", endsAt: 0, round: 3 }, p, NOW).phase).toBe("break");
+  });
+
   it("treats roundsBeforeLong < 1 as every round", () => {
     const s = complete({ phase: "work", endsAt: 0, round: 3 }, { ...p, roundsBeforeLong: 0 }, NOW);
     expect(s.phase).toBe("longBreak");

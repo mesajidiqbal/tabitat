@@ -1,5 +1,5 @@
 /** Inline "new workspace" form: name, colour, empty or from this window's tabs (default: empty). */
-import { useState } from "preact/hooks";
+import { useId, useState } from "preact/hooks";
 import type { Color } from "@/core/model/types";
 import { t } from "@/i18n";
 import { send } from "@/messaging/client";
@@ -16,6 +16,7 @@ function nextColor(): Color {
 }
 
 export function WorkspaceForm({ onClose }: { onClose: () => void }) {
+  const groupName = useId();
   const [name, setName] = useState("");
   const [color, setColor] = useState<Color>(nextColor);
   const [fromWindow, setFromWindow] = useState(false);
@@ -71,25 +72,33 @@ export function WorkspaceForm({ onClose }: { onClose: () => void }) {
           <label class={s.check}>
             <input
               type="radio"
-              name="ws-contents"
+              name={groupName}
+              aria-labelledby={`${groupName}-empty-l`}
+              aria-describedby={`${groupName}-empty`}
               checked={!fromWindow}
               onChange={() => setFromWindow(false)}
             />
             <span>
-              {t("startEmpty")}
-              <small class={s.hint}>{t("startEmptyHint")}</small>
+              <span id={`${groupName}-empty-l`}>{t("startEmpty")}</span>
+              <small id={`${groupName}-empty`} class={s.hint}>
+                {t("startEmptyHint")}
+              </small>
             </span>
           </label>
           <label class={s.check}>
             <input
               type="radio"
-              name="ws-contents"
+              name={groupName}
+              aria-labelledby={`${groupName}-window-l`}
+              aria-describedby={`${groupName}-window`}
               checked={fromWindow}
               onChange={() => setFromWindow(true)}
             />
             <span>
-              {t("saveWindowTabs")}
-              <small class={s.hint}>{t("saveWindowTabsHint")}</small>
+              <span id={`${groupName}-window-l`}>{t("saveWindowTabs")}</span>
+              <small id={`${groupName}-window`} class={s.hint}>
+                {t("saveWindowTabsHint")}
+              </small>
             </span>
           </label>
         </fieldset>

@@ -280,10 +280,15 @@ async function start(): Promise<void> {
   // Listen before reading so no change is lost; changes that arrive during the initial reads
   // are applied after them (newer wins).
   let buffered: Array<[string, unknown]> | null = [];
+  // Set by the first sidepanel:open change event: the initial read is then older and ignored.
+  let sidePanelChanged = false;
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "session") {
       const c = changes[SIDEPANEL_OPEN_KEY];
-      if (c) store.sidePanelOpen.value = asWindowIds(c.newValue);
+      if (c) {
+        sidePanelChanged = true;
+        store.sidePanelOpen.value = asWindowIds(c.newValue);
+      }
       return;
     }
     if (area !== "local") return;
@@ -307,9 +312,8 @@ async function start(): Promise<void> {
   void chrome.storage.session
     ?.get(SIDEPANEL_OPEN_KEY)
     .then((res) => {
-      // A change that arrived first is newer than this read.
-      if (store.sidePanelOpen.peek().length === 0)
-        store.sidePanelOpen.value = asWindowIds(res[SIDEPANEL_OPEN_KEY]);
+      // A change event that arrived first is newer than this read (even when it is `[]`).
+      if (!sidePanelChanged) store.sidePanelOpen.value = asWindowIds(res[SIDEPANEL_OPEN_KEY]);
     })
     .catch(() => {});
   const [w, wins, base] = await Promise.all([

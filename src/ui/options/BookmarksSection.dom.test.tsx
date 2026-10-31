@@ -25,11 +25,13 @@ type Listener = (p: { permissions?: string[] }) => void;
 let removed: Listener[] = [];
 let granted = true;
 let removeResult = true;
+let treeFails = false;
 
 beforeEach(() => {
   removed = [];
   granted = true;
   removeResult = true;
+  treeFails = false;
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.stubGlobal("chrome", {
     storage: {
@@ -39,7 +41,12 @@ beforeEach(() => {
       },
       onChanged: { addListener: () => undefined, removeListener: () => undefined },
     },
-    bookmarks: { getTree: async () => [{ id: "0", title: "", children: [] }] },
+    bookmarks: {
+      getTree: async () => {
+        if (treeFails) throw new Error("tree boom");
+        return [{ id: "0", title: "", children: [] }];
+      },
+    },
     permissions: {
       contains: async () => granted,
       request: async () => true,
@@ -86,5 +93,15 @@ describe("BookmarksSection permission removal", () => {
     removed[0]?.({ permissions: ["bookmarks"] });
     await screen.findByText("Bookmarks permission removed.");
     expect(screen.queryByRole("button", { name: "Remove bookmarks permission" })).toBeNull();
+  });
+});
+
+describe("BookmarksSection load failure", () => {
+  it("granted + folder load failure still offers permission removal", async () => {
+    treeFails = true;
+    renderIt();
+    await screen.findByText(/Could not read your bookmarks/i);
+    fireEvent.click(await removeBtn());
+    await screen.findByText("Bookmarks permission removed.");
   });
 });

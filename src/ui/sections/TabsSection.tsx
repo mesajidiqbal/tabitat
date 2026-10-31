@@ -3,6 +3,7 @@
  * "Duplicates (N)" filters to duplicate groups (kept tab first). Rows drag onto Saved links.
  */
 import { useState } from "preact/hooks";
+import type { WorkspaceMeta } from "@/core/model/types";
 import { hostOf, schemeOf } from "@/core/ops/url";
 import { isWhitelisted } from "@/core/suspend/rules";
 import { t } from "@/i18n";
@@ -26,6 +27,7 @@ import {
 import {
   closeDuplicates,
   closeTab,
+  moveTabToWorkspace,
   parkTab,
   suspendTab,
   TAB_DRAG_TYPE,
@@ -35,6 +37,13 @@ import { buildTabNodes, canSuspend, type TabRun, tabRuns, type UiTab } from "../
 import { colorVar } from "../theme";
 import s from "./sections.module.css";
 import { WindowActions } from "./WindowActions";
+
+/** Workspaces a tab can move to by keyboard: named first, then Unsorted of other windows. */
+function moveTargets(active: string): WorkspaceMeta[] {
+  const all = store.index.value.flatMap((id) => store.metas.value[id] ?? []);
+  const rest = all.filter((m) => m.id !== active);
+  return [...rest.filter((m) => m.kind === "named"), ...rest.filter((m) => m.kind === "unsorted")];
+}
 
 function rowActions(tab: UiTab, ws: string | null): RowAction[] {
   const actions: RowAction[] = [
@@ -52,6 +61,22 @@ function rowActions(tab: UiTab, ws: string | null): RowAction[] {
   if (canSuspend(tab)) {
     const run = () => void suspendTab(tab.id);
     actions.push({ label: t("suspendTab"), icon: <IconSleep size={14} />, run, key: "z" });
+  }
+  if (ws && !tab.pinned) {
+    const targets = moveTargets(ws);
+    if (targets.length > 0)
+      actions.push({
+        label: t("moveToWorkspaceItem"),
+        submenuLabel: t("moveToWorkspaceLabel"),
+        icon: <IconPark size={14} />,
+        run: () => undefined,
+        menuOnly: true,
+        submenu: () =>
+          moveTargets(ws).map((m) => ({
+            label: m.kind === "unsorted" ? t("unsortedOther") : m.name,
+            onSelect: () => void moveTabToWorkspace(tab.id, m.id),
+          })),
+      });
   }
   const scheme = schemeOf(tab.url);
   const host = scheme === "http:" || scheme === "https:" ? hostOf(tab.url) : null;

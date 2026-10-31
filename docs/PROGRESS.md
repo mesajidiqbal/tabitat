@@ -5,48 +5,35 @@ Update it at the end of every phase (and at any forced pause).
 
 ## Current checkpoint
 
-- Phase: **5 done** (tag `phase-5`), version `1.0.0`. **Engineering is
-  complete; the next steps are the customer's release actions** below.
-- Final reviews: Gemini (10 findings) and Codex (33 items) both triaged in
-  `docs/reviews/phase5-triage.md`; every accepted item is fixed. Codex's
-  blockers (grid focus tracking, inline confirm semantics, input border
-  contrast, privacy/store wording, release-workflow guards) are all
-  addressed; placeholders are enforced by a release-workflow step.
-- State: onboarding tour (once on install, `meta.onboardedAt`), APG grid
-  pattern for the four row lists with two-dimensional card navigation on
-  the dashboard/side panel, axe in e2e incl. menu/confirm states (zero
-  violations, light and dark), `--border-input` ≥ 3:1, queued widget edits
-  that failed survive remounts, localized worker notifications, i18n
-  check script in `npm run check`, manifest `__MSG_` keys, store assets +
-  `store/README.md`, docs set, release workflow (tag = package version,
-  placeholder check, packaged-manifest check, zips, CHANGELOG body).
-  Spec: `docs/PHASE5.md`.
-- Numbers: 887 unit tests (68 files), 56 Playwright e2e on installed
-  Chrome, budgets green (popup 34.8 KB, onboarding 10.6 KB, total 125.6 KB
-  gz JS).
-- **Customer actions before v1.0.0** (`docs/RELEASE.md` §1–7, `docs/PHASE5.md`
-  §8): repository is `https://github.com/mesajidiqbal/tabitat`
-  (chosen 2026-10-31; placeholders, `REPO_URL`, contact
-  `mesajidiqbal@gmail.com` filled; the store link is added after
-  approval); create it on GitHub (not done); run `docs/MANUAL-QA.md`
-  Q1–Q17 on Chrome plus Brave or Edge and record the local e2e run; push
-  `main` and the `phase-*` tags; tag `v1.0.0` (release workflow builds the
-  zips); create the Web Store listing from `store/README.md` (data usage:
-  Web history, handled locally; popup/side panel screenshots are 2×
-  captures, the store accepts only 1280×800 or 640×400).
-- Git identity (2026-11-13): commits under `~/Developer/personal` use
-  `Sajid Iqbal <mesajidiqbal@gmail.com>` via `includeIf` in `~/.gitconfig`;
-  github.com remotes in that folder are routed to the `github-personal`
-  SSH alias (`~/.ssh/id_ed25519_personal`, add its public key to the
-  mesajidiqbal account). All local history was rewritten to that identity
-  before the first push. Remote to add once the repository exists:
-  `git remote add origin git@github.com:mesajidiqbal/tabitat.git`.
-- Known gaps carried (post-1.0 candidates): manual QA not yet run;
-  Edge/Vivaldi/Opera/Arc untested; e2e not run in CI (installed Chrome);
-  pointer clicks on todo / quick-link tile buttons do not update the
-  roving tab stop (keyboard paths do); actions-cell arrow keys are a
-  simplification of the APG widget mode; `_execute_action` shown in
-  options shortcuts but not in the tour.
+- Phase: **5 done** (tag `phase-5`), version `1.0.0`, **manual QA run on
+  Chrome 157 (2026-11-13/14)**; the QA fixes (side panel toggle, shortcut
+  fallback, Option+B, import in Options › Data, drag-to-move, header
+  workspace menu, empty-by-default workspaces, bookmarks import as tabs,
+  save-as-bookmarks folder, permission sync, gear icon) were reviewed by
+  Codex and Gemini (`docs/reviews/qa-round-*.md`, triage in
+  `docs/reviews/qa-round-triage.md`) and the accepted items fixed.
+- Repository: `https://github.com/mesajidiqbal/tabitat` (public, created
+  2026-11-13); `main` + `phase-*` tags pushed at `abe0d8f`. **Everything
+  after that is local**: the QA and review commits were re-dated to
+  2026-10-31 after `a9abdeb` at the customer's request, so the next push
+  needs `git push --force-with-lease origin main` (the customer decides when).
+- Numbers: 954 unit tests (77 files), 56 Playwright e2e on Chrome 157,
+  budgets green (popup 36.7 KB, total 132.1 KB gz JS).
+- QA record: `docs/MANUAL-QA.md` results table: Q1–Q9, Q11–Q14, Q16, Q17
+  pass; Q10 skipped (no Edge); Q15 (Brave) skipped by the tester for now;
+  e2e row filled.
+- **Customer actions before v1.0.0**: decide the app icon (candidates were
+  shown; `scripts/gen-icons.mjs` + `npm run assets` regenerate everything);
+  optionally run Q15 on Brave from `~/Downloads/tabitat-1.0.0-chrome.zip`;
+  push (force-with-lease) and tag `v1.0.0` (release workflow builds the
+  zips); Web Store listing from `store/README.md` (data usage: Web history,
+  handled locally).
+- Known gaps carried (post-1.0 candidates): e2e not run in CI (installed
+  Chrome); pointer clicks on todo / quick-link tile buttons do not update the
+  roving tab stop; actions-cell arrow keys are a simplification of the APG
+  widget mode; `_execute_action` not in the tour; a worker restart between
+  `forgetTab` and the tab's close during a move loses the forgotten state
+  (narrow); Edge/Vivaldi/Opera/Arc untested.
 
 ## Review process (every phase)
 

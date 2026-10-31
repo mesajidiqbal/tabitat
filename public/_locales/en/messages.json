@@ -271,6 +271,15 @@
       }
     }
   },
+  "moveToWorkspaceItem": {
+    "message": "Move to workspace…"
+  },
+  "moveToWorkspaceLabel": {
+    "message": "Move to workspace"
+  },
+  "menuBack": {
+    "message": "Back"
+  },
   "movedToWorkspace": {
     "message": "Moved to $NAME$",
     "description": "Toast after a tab was dropped on a workspace row and moved into it",
@@ -828,6 +837,9 @@
   "purge": {
     "message": "Delete forever"
   },
+  "confirmAgain": {
+    "message": "Click again to confirm"
+  },
   "confirmPurge": {
     "message": "Confirm delete"
   },
@@ -883,7 +895,7 @@
     "message": "Replace my data"
   },
   "confirmReplaceNow": {
-    "message": "Confirm replace"
+    "message": "Replace all your data with this backup?"
   },
   "importDone": {
     "message": "Imported $WORKSPACES$ workspaces, $TODOS$ todo lists, $NOTES$ notes, $QUICKLINKS$ quick links.",
@@ -2005,6 +2017,31 @@
         "content": "$2"
       }
     }
+  },
+  "bmSavedPartialAll": {
+    "message": "Saved $COUNT$ of $TOTAL$ workspaces to Tabitat",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "bmNothingSaved": {
+    "message": "Nothing was saved to $PATH$: $ERROR$",
+    "placeholders": {
+      "path": {
+        "content": "$1"
+      },
+      "error": {
+        "content": "$2"
+      }
+    }
+  },
+  "bmNoOther": {
+    "message": "Could not find the Other bookmarks folder"
   },
   "bmSavedAllOne": {
     "message": "Saved $COUNT$ bookmark in $FOLDERS$ folders to Tabitat",
