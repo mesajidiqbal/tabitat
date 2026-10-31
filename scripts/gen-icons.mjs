@@ -1,4 +1,4 @@
-// Generates the toolbar/store icons (no dependencies): a blue folder-tab with a white "T",
+// Generates the toolbar/store icons (no dependencies): a slate rounded square with a light keyline, three tabs and a page,
 // anti-aliased by 4x4 supersampling, RGBA PNG. Run: node scripts/gen-icons.mjs
 import { mkdirSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
@@ -22,34 +22,62 @@ const chunk = (type, data) => {
   return Buffer.concat([len, body, crc]);
 };
 
-// Shapes in unit coordinates (0..1): [x0, y0, x1, y1, radius].
+// Shapes: [x0, y0, x1, y1, radius, colour] in a design grid, painted in order (later on top).
 const inRoundRect = (x, y, [x0, y0, x1, y1, r]) => {
   if (x < x0 || x > x1 || y < y0 || y > y1) return false;
   const cx = Math.min(Math.max(x, x0 + r), x1 - r);
   const cy = Math.min(Math.max(y, y0 + r), y1 - r);
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 };
-const BODY = [0.06, 0.16, 0.94, 0.92, 0.14];
-const TAB = [0.06, 0.06, 0.5, 0.3, 0.09];
-const BAR = [0.27, 0.38, 0.73, 0.5, 0.05];
-const STEM = [0.44, 0.38, 0.56, 0.8, 0.05];
-const BLUE = [0x2f, 0x6f, 0xde];
-const WHITE = [0xff, 0xff, 0xff];
+const hex = (h) => [h >> 16, (h >> 8) & 255, h & 255];
+const KEYLINE = hex(0xe3e5e9);
+const BODY = hex(0x5f6672);
+const TAB_DIM = hex(0xa7abb1); // white at 45% over BODY
+const WHITE = hex(0xffffff);
+const rr = (x, y, w, h, r, c) => [x, y, x + w, y + h, r, c];
 
-/** Colour + coverage of one sample point. */
-const sample = (x, y) => {
-  if (inRoundRect(x, y, BAR) || inRoundRect(x, y, STEM)) return WHITE;
-  if (inRoundRect(x, y, BODY) || inRoundRect(x, y, TAB)) return BLUE;
+// 128 geometry (sizes 32, 48, 128 are scaled from this).
+const SHAPES_128 = {
+  size: 128,
+  shapes: [
+    rr(14, 14, 100, 100, 20, KEYLINE),
+    rr(16, 16, 96, 96, 18, BODY),
+    rr(28, 28, 20, 12, 3, TAB_DIM),
+    rr(54, 28, 20, 12, 3, WHITE),
+    rr(80, 28, 20, 12, 3, TAB_DIM),
+    rr(28, 48, 72, 52, 8, WHITE),
+  ],
+};
+// Dedicated pixel-snapped 16 px master (1 px light rim, 2x1 tabs).
+const SHAPES_16 = {
+  size: 16,
+  shapes: [
+    rr(1, 1, 14, 14, 2.5, KEYLINE),
+    rr(2, 2, 12, 12, 1.5, BODY),
+    rr(4, 4, 2, 1, 0, TAB_DIM),
+    rr(7, 4, 2, 1, 0, WHITE),
+    rr(10, 4, 2, 1, 0, TAB_DIM),
+    rr(4, 7, 8, 5, 1, WHITE),
+  ],
+};
+
+/** Colour of one sample point (design-grid coordinates), or null if transparent. */
+const sample = (geo, x, y) => {
+  for (let i = geo.shapes.length - 1; i >= 0; i--) {
+    const s = geo.shapes[i];
+    if (inRoundRect(x, y, s)) return s[5];
+  }
   return null;
 };
 
 const png = (size) => {
+  const geo = size === 16 ? SHAPES_16 : SHAPES_128;
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
   ihdr[8] = 8;
   ihdr[9] = 6; // RGBA
-  const SS = 4;
+  const SS = 8;
   const rows = [];
   for (let py = 0; py < size; py++) {
     const row = [0];
@@ -60,7 +88,11 @@ const png = (size) => {
       let a = 0;
       for (let sy = 0; sy < SS; sy++) {
         for (let sx = 0; sx < SS; sx++) {
-          const c = sample((px + (sx + 0.5) / SS) / size, (py + (sy + 0.5) / SS) / size);
+          const c = sample(
+            geo,
+            ((px + (sx + 0.5) / SS) / size) * geo.size,
+            ((py + (sy + 0.5) / SS) / size) * geo.size,
+          );
           if (!c) continue;
           r += c[0];
           g += c[1];

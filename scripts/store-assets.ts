@@ -173,7 +173,7 @@ async function settle(page: Page) {
   await page.waitForTimeout(400);
 }
 
-function promoHtml(width: number, height: number, icon: string): string {
+function promoHtml(width: number, height: number, _icon: string): string {
   const big = width > 600;
   // The 128 px icon is never scaled up (it would blur): 128 on the marquee, 88 on the tile.
   const iconSize = big ? 128 : 88;
@@ -182,11 +182,16 @@ function promoHtml(width: number, height: number, icon: string): string {
     body{display:flex;align-items:center;justify-content:center;gap:${big ? 48 : 22}px;
       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;
       background:linear-gradient(135deg,#1d4fb8 0%,#2f6fde 55%,#5b8ff0 100%)}
-    img{width:${iconSize}px;height:${iconSize}px;border-radius:${big ? 36 : 20}px;
-      background:#fff;padding:${big ? 40 : 12}px;box-shadow:0 12px 32px rgb(0 0 0 / .25)}
+    svg{width:${iconSize}px;height:${iconSize}px;flex:none;filter:drop-shadow(0 12px 24px rgb(0 0 0 / .25))}
     h1{margin:0;font-size:${big ? 96 : 46}px;font-weight:700;letter-spacing:-.02em;line-height:1}
     p{margin:${big ? 18 : 10}px 0 0;font-size:${big ? 34 : 17}px;opacity:.92}
-  </style></head><body><img src="${icon}" alt=""><div><h1>Tabitat</h1>
+  </style></head><body><svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect x="14" y="14" width="100" height="100" rx="20" fill="#e3e5e9"/>
+    <rect x="16" y="16" width="96" height="96" rx="18" fill="#5f6672"/>
+    <rect x="28" y="28" width="20" height="12" rx="3" fill="#a7abb1"/>
+    <rect x="54" y="28" width="20" height="12" rx="3" fill="#ffffff"/>
+    <rect x="80" y="28" width="20" height="12" rx="3" fill="#a7abb1"/>
+    <rect x="28" y="48" width="72" height="52" rx="8" fill="#ffffff"/></svg><div><h1>Tabitat</h1>
     <p>Workspaces for your tabs</p></div></body></html>`;
 }
 
