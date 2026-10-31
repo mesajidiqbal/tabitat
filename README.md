@@ -32,11 +32,13 @@ browser. Tabitat has no account, no server and makes no network requests.
 
 **Options**
 - General (theme, tabs restored per switch), Suspension (off by default, per-site exclusions),
-  Sessions (snapshot interval and how many to keep), Pomodoro, Sync, Shortcuts, Bookmarks import,
-  Data, About.
+  Sessions (snapshot interval and how many to keep), Pomodoro, Sync, Shortcuts, Data
+  (which includes Import bookmarks), About.
 - Settings sync is opt-in and carries settings only (never tabs, notes or todos).
-- Bookmarks import is optional: it asks for the `bookmarks` permission only when you start it and
+- Bookmarks import (Options › Data) is optional: it asks for the `bookmarks` permission only when you start it and
   turns folders into quick links or workspaces.
+- Workspaces can be saved as bookmark folders (Other bookmarks › Tabitat) from the workspace menu
+  or Options › Data; this asks for the same optional `bookmarks` permission.
 - Data: JSON backup, bookmarks-format HTML export, backup reminder, trash, storage used, reset
   settings.
 

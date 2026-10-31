@@ -1,7 +1,9 @@
+import { lazy, Suspense } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
 import { Keys } from "@/core/model/types";
 import { plural, t } from "@/i18n";
 import { send } from "@/messaging/client";
+import { saveResultText, saveWorkspacesAsBookmarks } from "../bookmarksExport";
 import c from "../components/controls.module.css";
 import { exportHtmlBackup, exportJsonBackup, useStripQuery } from "../exportActions";
 import { absTime } from "../format";
@@ -14,6 +16,11 @@ import { Group, NumberField, Section } from "./fields";
 import s from "./options.module.css";
 import { useSettingsApi } from "./SettingsContext";
 import { formatBytes, RANGES, resetPatch } from "./settings";
+
+// Its own chunk, loaded with Data (hash `#bookmarks` is an alias for this section).
+const BookmarksSection = lazy(() =>
+  import("./BookmarksSection").then((m) => ({ default: m.BookmarksSection })),
+);
 
 /** Local date and time of the last backup, or null when there was none. */
 const lastBackupText = (raw: unknown): string | null => {
@@ -62,6 +69,11 @@ export function DataSection() {
       fail(e);
     }
   };
+  // The permission request must run synchronously inside the click: no await before the call.
+  const saveAll = () => {
+    const done = saveWorkspacesAsBookmarks("named");
+    void done.then((r) => setLine({ ok: r.kind === "saved", text: saveResultText(r) }), fail);
+  };
   const emptyTrash = async () => {
     try {
       await send("trash.purge", {});
@@ -91,6 +103,9 @@ export function DataSection() {
           >
             {t("exportHtml")}
           </button>
+          <button type="button" class={c.btn} onClick={saveAll}>
+            {t("saveAllAsBookmarks")}
+          </button>
           <label class={s.toggle}>
             <input
               type="checkbox"
@@ -104,6 +119,9 @@ export function DataSection() {
       <Group title={t("importTitle")}>
         <ImportBackup />
       </Group>
+      <Suspense fallback={null}>
+        <BookmarksSection />
+      </Suspense>
       <Group title={t("optBackupGroup")}>
         <NumberField
           label={t("optBackupReminder")}

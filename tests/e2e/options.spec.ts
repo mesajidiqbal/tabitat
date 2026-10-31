@@ -125,7 +125,8 @@ test("theme select applies data-theme and saves; hash navigation switches sectio
   await page.getByRole("link", { name: "Pomodoro" }).click();
   await expect(page).toHaveURL(/options\.html#pomodoro$/);
   await expect(page.getByRole("heading", { level: 2, name: "Pomodoro" })).toBeVisible();
-  await page.getByRole("link", { name: "Bookmarks import" }).click();
+  // Bookmarks import lives in the Data section (manual QA round 4).
+  await page.getByRole("link", { name: "Data", exact: true }).click();
   await expect(page.getByRole("button", { name: "Choose bookmarks…" })).toBeVisible();
 });
 
@@ -200,7 +201,7 @@ test("Bookmarks picker: folder tree, selection counts and a quick-links import (
 
   // Import into quick links: the worker command succeeds and the links are stored.
   await page.getByRole("checkbox", { name: "Work (2 links)" }).check();
-  await page.getByRole("radio", { name: "Quick links" }).check();
+  await page.getByRole("radio", { name: "Quick links", exact: true }).check();
   await expect(page.getByText("Will add 3, skip 0.")).toBeVisible();
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByText("Imported 3 links, skipped 0.")).toBeVisible();

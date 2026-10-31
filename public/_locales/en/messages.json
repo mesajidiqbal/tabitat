@@ -992,7 +992,7 @@
     "message": "Shortcuts"
   },
   "optBookmarks": {
-    "message": "Bookmarks import"
+    "message": "Import bookmarks"
   },
   "optData": {
     "message": "Data"
@@ -1974,5 +1974,58 @@
   },
   "allWorkspaces": {
     "message": "All workspaces…"
+  },
+  "saveAsBookmarks": {
+    "message": "Save as bookmarks folder"
+  },
+  "saveAllAsBookmarks": {
+    "message": "Save all workspaces as bookmark folders"
+  },
+  "bmExportDenied": {
+    "message": "Permission was not granted. Nothing was saved."
+  },
+  "bmSavedOne": {
+    "message": "Saved $COUNT$ bookmark to $PATH$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "path": {
+        "content": "$2"
+      }
+    }
+  },
+  "bmSavedMany": {
+    "message": "Saved $COUNT$ bookmarks to $PATH$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "path": {
+        "content": "$2"
+      }
+    }
+  },
+  "bmSavedAllOne": {
+    "message": "Saved $COUNT$ bookmark in $FOLDERS$ folders to Tabitat",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "folders": {
+        "content": "$2"
+      }
+    }
+  },
+  "bmSavedAllMany": {
+    "message": "Saved $COUNT$ bookmarks in $FOLDERS$ folders to Tabitat",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "folders": {
+        "content": "$2"
+      }
+    }
   }
 }

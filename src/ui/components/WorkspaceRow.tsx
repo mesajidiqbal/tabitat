@@ -65,6 +65,14 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
     if (keep) cell.current?.focus();
   };
 
+  // The permission request must run synchronously in the click; the rest loads on demand.
+  const saveAsBookmarks = (id: string) => {
+    const granted: Promise<boolean> =
+      globalThis.chrome?.permissions?.request({ permissions: ["bookmarks"] }) ??
+      Promise.resolve(false);
+    void import("../bookmarksExport").then((m) => m.saveWorkspaceAsBookmarks(id, granted));
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target === e.currentTarget && !renaming) {
       const k = e.key;
@@ -210,6 +218,14 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
               disabled: p.disabled,
               onSelect: () => void attempt(() => send("workspace.open", { workspaceId: meta.id })),
             },
+            ...(unsorted
+              ? []
+              : [
+                  {
+                    label: t("saveAsBookmarks"),
+                    onSelect: () => saveAsBookmarks(meta.id),
+                  },
+                ]),
             {
               label: unsorted ? t("nameWorkspace") : t("rename"),
               hint: <Kbd>F2</Kbd>,

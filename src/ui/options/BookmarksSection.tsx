@@ -27,7 +27,7 @@ import {
 import { warningLines } from "./bookmarks-warnings";
 import { errorLine } from "./errors";
 import { FolderTree } from "./FolderTree";
-import { Group, Section } from "./fields";
+import { Group } from "./fields";
 import { ImportDestination } from "./ImportDestination";
 import { ImportFooter } from "./ImportFooter";
 import s from "./options.module.css";
@@ -79,6 +79,17 @@ export function BookmarksSection() {
       (ok) => ok && void open(),
       () => undefined,
     );
+  }, []);
+
+  // `options.html#bookmarks` opens Data and lands here (also when Data is already open).
+  const root = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const go = () => {
+      if (location.hash === "#bookmarks") root.current?.scrollIntoView?.({ block: "start" });
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
   }, []);
 
   const choose = async () => {
@@ -173,8 +184,9 @@ export function BookmarksSection() {
   }, []);
 
   return (
-    <Section id="bookmarks" title={t("optBookmarks")} lead={t("optBmLead")}>
-      <Group>
+    <div id="bookmarks" ref={root}>
+      <Group title={t("optBookmarks")}>
+        <p class={s.hint}>{t("optBmLead")}</p>
         {tree === null ? (
           <div class={s.row}>
             <button type="button" class={c.btn} onClick={() => void choose()}>
@@ -231,6 +243,6 @@ export function BookmarksSection() {
           </ul>
         )}
       </Group>
-    </Section>
+    </div>
   );
 }

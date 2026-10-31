@@ -7,6 +7,11 @@ All notable changes to Tabitat are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Workspace menu: "Save as bookmarks folder" writes the workspace's tabs and saved links to a new
+  folder under Other bookmarks > Tabitat (existing folders are never merged or changed). Options ›
+  Data has "Save all workspaces as bookmark folders". Both use the optional `bookmarks` permission.
+- Options › Data: bookmarks import moved here from its own section; `options.html#bookmarks` still
+  opens it.
 - Popup: drag a tab onto a workspace to move the tab into that workspace; dropping on Saved links
   still saves it as a link.
 - Options › Data: import a backup (merge or replace) right below the export buttons; the recovery

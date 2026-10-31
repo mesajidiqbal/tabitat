@@ -96,3 +96,57 @@ describe("Options › Data: import backup", () => {
     expect(sendEnvelope).not.toHaveBeenCalled();
   });
 });
+
+describe("Options › Data: save all workspaces as bookmark folders", () => {
+  it("requests the permission in the click and reports the saved total", async () => {
+    const created: Array<{ parentId?: string; title: string; url?: string }> = [];
+    let n = 100;
+    const request = vi.fn(async () => true);
+    vi.stubGlobal("chrome", {
+      runtime: { getURL: (p: string) => `chrome-extension://x${p}` },
+      storage: {
+        local: {
+          getBytesInUse: async () => 1,
+          get: async (k: unknown) => {
+            if (k === "ws:index") return { "ws:index": ["a"] };
+            return {
+              "ws:meta:a": { id: "a", name: "Alpha", kind: "named", resources: [] },
+              "ws:tabs:a": { tabs: [{ id: "1", url: "https://a.test/", title: "A", index: 0 }] },
+            };
+          },
+        },
+        onChanged: { addListener: () => {}, removeListener: () => {} },
+      },
+      permissions: {
+        contains: async () => false,
+        request,
+        onRemoved: { addListener: () => {}, removeListener: () => {} },
+        onAdded: { addListener: () => {}, removeListener: () => {} },
+      },
+      bookmarks: {
+        getTree: async () => [
+          {
+            id: "0",
+            title: "",
+            children: [
+              { id: "1", title: "Bar" },
+              { id: "2", title: "Other" },
+            ],
+          },
+        ],
+        getChildren: async () => [],
+        create: async (b: { parentId?: string; title: string; url?: string }) => {
+          created.push(b);
+          return { id: String(n++), title: b.title };
+        },
+      },
+    });
+    renderData();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save all workspaces as bookmark folders" }),
+    );
+    expect(request).toHaveBeenCalledTimes(1);
+    await screen.findByText("Saved 1 bookmark to Tabitat/Alpha");
+    expect(created.map((c) => c.title)).toEqual(["Tabitat", "Alpha", "A"]);
+  });
+});

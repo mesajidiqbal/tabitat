@@ -78,7 +78,7 @@ involve the network only because you ask for them:
 | `favicon` | Show site icons through the extension's local `_favicon` endpoint, served from the browser's own cache. |
 | `notifications` | Tell you when a pomodoro phase ends. |
 | `search` | Run the dashboard web search with your default search engine. |
-| `bookmarks` (optional) | Requested only when you click "Choose bookmarks..." in Options to import bookmarks as quick links or workspaces. While it is granted, the Options page reads your bookmark folders, titles and URLs to show the folder picker; the import copies the titles and URLs of the folders you pick into Tabitat's own storage. You can remove the permission afterwards from the same page. |
+| `bookmarks` (optional) | Requested only when you click "Choose bookmarks..." in Options to import bookmarks as quick links or workspaces, and to save a workspace as a bookmarks folder when you ask for it. While it is granted, the Options page reads your bookmark folders, titles and URLs to show the folder picker; the import copies the titles and URLs of the folders you pick into Tabitat's own storage. You can remove the permission afterwards from the same page. |
 
 Tabitat requests no host permissions and has no content scripts, so it cannot read or change the
 content of any web page. `incognito` is set to `not_allowed`: Tabitat does not run in incognito

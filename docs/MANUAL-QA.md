@@ -49,8 +49,8 @@ number of tests passed and the Chrome version; see `docs/RELEASE.md`.
 | Q12 | Chrome 157.0.8103.79 | pass | Countdown correct on return, phase changed once; notification not observed by the tester (macOS notification permission for Chrome not checked); the round counter showed 2 / 1 after a long break: fixed (round resets to 1) |
 | Q13 | Chrome 157.0.8103.79 | pass |  |
 | Q14 | Chrome 157.0.8103.79, VoiceOver | pass |  |
-| Q15 | Brave 156.1.98.60 | pending | Zip at ~/Downloads/tabitat-1.0.0-chrome.zip; to run after the Chrome pass |
-| Q16 | Chrome 157.0.8103.79 | retest | First pass: folders imported as saved links only (now a tabs/links choice, tabs by default) and the remove-permission link was hidden until an import (now shown whenever granted). Tester then saw no change after Remove; the page now verifies the removal, reports when the browser kept it, and follows permissions.onRemoved/onAdded. Retest pending on the new build |
+| Q15 | Brave 156.1.98.60 | skip | Tester deferred the Brave run; zip at ~/Downloads/tabitat-1.0.0-chrome.zip |
+| Q16 | Chrome 157.0.8103.79 | pass | First pass: folders imported as saved links only (now a tabs/links choice, tabs by default) and the remove-permission link was hidden until an import (now shown whenever granted). Tester then saw no change after Remove; the page now verifies the removal, reports when the browser kept it, and follows permissions.onRemoved/onAdded. Retested on the new build: pass |
 | Q17 | Chrome 157.0.8103.79 | pass | Also: drop a tab on a workspace row (added during QA) moves the tab there; drop on Saved links saves a link |
 | e2e (local) |  |  | tests passed, Chrome version, commit |
 

@@ -6,6 +6,8 @@ import type { WorkspaceMeta } from "@/core/model/types";
 
 const switchTo = vi.hoisted(() => vi.fn(async () => true));
 const deleteWorkspace = vi.hoisted(() => vi.fn(async () => {}));
+const saveWorkspaceAsBookmarks = vi.hoisted(() => vi.fn(async (..._a: unknown[]) => {}));
+vi.mock("../bookmarksExport", () => ({ saveWorkspaceAsBookmarks }));
 const moveTabToWorkspace = vi.hoisted(() => vi.fn(async () => {}));
 const parkTab = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../tabActions", async (orig) => ({
@@ -260,4 +262,21 @@ describe("WorkspaceRow tab drop", () => {
     fireEvent.drop(rows()[1] as HTMLElement, tabDrag());
     expect(moveTabToWorkspace).not.toHaveBeenCalled();
   });
+});
+
+describe("WorkspaceRow bookmarks action", () => {
+  for (const card of [false, true]) {
+    it(`menu item "Save as bookmarks folder" calls the action (${card ? "card" : "list"})`, async () => {
+      saveWorkspaceAsBookmarks.mockClear();
+      render(<Grid card={card} />);
+      fireEvent.click(actionsBtn(1));
+      const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
+      const at = (label: string) => items.findIndex((x) => x?.startsWith(label));
+      expect(at("Save as bookmarks folder")).toBeGreaterThanOrEqual(0);
+      expect(at("Save as bookmarks folder")).toBeLessThan(at("Rename"));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Save as bookmarks folder" }));
+      await waitFor(() => expect(saveWorkspaceAsBookmarks).toHaveBeenCalled());
+      expect(saveWorkspaceAsBookmarks.mock.calls[0]?.[0]).toBe("b");
+    });
+  }
 });

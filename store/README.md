@@ -79,7 +79,7 @@ composing a 1280×800 image, and are not accepted unmodified.
 | `favicon` | Shows site icons from the browser's local favicon cache (no network request). |
 | `notifications` | Announces the end of a pomodoro phase. |
 | `search` | The dashboard search box runs a web search with the user's default search engine, only when the user submits it. |
-| `bookmarks` (optional) | Requested only when the user imports bookmarks as quick links or workspaces; never requested at install. |
+| `bookmarks` (optional) | Requested only when the user imports bookmarks as quick links or workspaces, and to save a workspace as a bookmarks folder when the user asks for it; never requested at install. |
 
 Host permissions: none. Content scripts: none. Remote code: none; the content security policy
 blocks every network connection from extension pages (`connect-src 'none'`). Incognito: not

@@ -45,11 +45,6 @@ export const SECTIONS: readonly SectionDef[] = [
     Component: lazy(() => import("./ShortcutsSection").then((m) => m.ShortcutsSection)),
   },
   {
-    id: "bookmarks",
-    label: "optBookmarks",
-    Component: lazy(() => import("./BookmarksSection").then((m) => m.BookmarksSection)),
-  },
-  {
     id: "data",
     label: "optData",
     Component: lazy(() => import("./DataSection").then((m) => m.DataSection)),
@@ -61,8 +56,12 @@ export const SECTIONS: readonly SectionDef[] = [
   },
 ];
 
+/** Old hashes that now live inside another section (`#bookmarks`: Data › Import bookmarks). */
+const HASH_ALIASES: Readonly<Record<string, string>> = { bookmarks: "data" };
+
 /** The section named by a location hash ("#suspension"); unknown or empty falls back to General. */
 export function sectionFromHash(hash: string): SectionDef {
-  const id = hash.replace(/^#/, "");
+  const raw = hash.replace(/^#/, "");
+  const id = Object.hasOwn(HASH_ALIASES, raw) ? (HASH_ALIASES[raw] as string) : raw;
   return SECTIONS.find((s) => s.id === id) ?? (SECTIONS[0] as SectionDef);
 }

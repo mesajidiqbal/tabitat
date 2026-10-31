@@ -80,11 +80,6 @@ command `toggle-side-panel`.
 - Section "Quarantined records" (`corrupt:*`): count + "Download" +
   "Delete".
 - Section "Trash": workspaces/links with restore/purge.
-- Section "Bookmarks import": folder picker, destination (Quick links / One workspace / One
-  workspace per folder); workspace destinations add a radio pair "Open as tabs when the workspace
-  is opened" (default, `as: "tabs"`) / "Keep as saved links"; hidden for Quick links. "Remove
-  bookmarks permission" shows whenever the permission is granted; a hint "Select folders or
-  bookmarks above to import" sits beside the disabled Import button while nothing is selected.
 - Section "Backup and export": JSON backup and bookmarks HTML export.
 - Section "Import backup": the shared `ImportBackup` component
   (`src/ui/sections/ImportBackup.tsx`), the same as in Options › Data.
@@ -98,6 +93,16 @@ command `toggle-side-panel`.
   then `backup.import` with the parsed file and the mode, and a result line
   with the counts and warnings). A failed earlier import (`import:failed`)
   shows above it with Dismiss. The same component is on the recovery page.
+- Group "Import bookmarks" right after "Import backup" (lazy chunk inside Data; the hash
+  `#bookmarks` is an alias that opens Data and scrolls here): folder picker, destination (Quick links / One workspace / One
+  workspace per folder); workspace destinations add a radio pair "Open as tabs when the workspace
+  is opened" (default, `as: "tabs"`) / "Keep as saved links"; hidden for Quick links. "Remove
+  bookmarks permission" shows whenever the permission is granted; a hint "Select folders or
+  bookmarks above to import" sits beside the disabled Import button while nothing is selected.
+- "Save all workspaces as bookmark folders" button in the Backup group, and "Save as bookmarks
+  folder" in each named workspace's menu (before Rename): creates Other bookmarks > Tabitat >
+  <name> (suffix " (2)", … when taken; never merges), requests the optional `bookmarks`
+  permission in the click, toasts "Saved N bookmarks to Tabitat/<name>".
 - Groups "Backup reminder", "Storage and trash", "Reset all settings".
 
 ## Badge
