@@ -1,5 +1,5 @@
 /** Bookmarks import (docs/PHASE3.md §6): permission, folder picker, destination, import. */
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { type Color, Keys } from "@/core/model/types";
 import { t } from "@/i18n";
 import { send } from "@/messaging/client";
@@ -134,17 +134,43 @@ export function BookmarksSection() {
     setWarnings(got);
     setBusy(false);
   };
+  const reset = () => {
+    setTree(null);
+    setGranted(false);
+    setSelection(new Set());
+    setWarnings([]);
+    setLine({ ok: true, text: t("optBmPermRemoved") });
+  };
   const drop = async () => {
     try {
-      await removeBookmarksPermission();
-      setTree(null);
-      setGranted(false);
-      setWarnings([]);
-      setLine({ ok: true, text: t("optBmPermRemoved") });
+      const removed = await removeBookmarksPermission();
+      if (!removed) console.warn("[tabitat] chrome.permissions.remove(bookmarks) returned false");
+      if (await hasBookmarksPermission()) {
+        return setLine({ ok: false, text: t("optBmPermKept") });
+      }
+      reset();
     } catch (e) {
       fail(e);
     }
   };
+  // Keep in sync with other Options tabs / chrome://extensions.
+  const treeLoaded = useRef(false);
+  treeLoaded.current = tree !== null;
+  useEffect(() => {
+    const perms = (globalThis as { chrome?: { permissions?: typeof chrome.permissions } }).chrome
+      ?.permissions;
+    const isBm = (p: chrome.permissions.Permissions) => p.permissions?.includes("bookmarks");
+    const onRemoved = (p: chrome.permissions.Permissions) => isBm(p) && reset();
+    const onAdded = (p: chrome.permissions.Permissions) => {
+      if (isBm(p) && !treeLoaded.current) void open();
+    };
+    perms?.onRemoved?.addListener(onRemoved);
+    perms?.onAdded?.addListener(onAdded);
+    return () => {
+      perms?.onRemoved?.removeListener(onRemoved);
+      perms?.onAdded?.removeListener(onAdded);
+    };
+  }, []);
 
   return (
     <Section id="bookmarks" title={t("optBookmarks")} lead={t("optBmLead")}>

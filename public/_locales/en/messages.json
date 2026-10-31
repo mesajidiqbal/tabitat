@@ -1318,6 +1318,9 @@
   "optBmPermRemoved": {
     "message": "Bookmarks permission removed."
   },
+  "optBmPermKept": {
+    "message": "The browser kept the permission; remove it on chrome://extensions, Details"
+  },
   "optDataBackup": {
     "message": "Backup"
   },

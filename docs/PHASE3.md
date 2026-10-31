@@ -187,8 +187,8 @@ UI (options → Bookmarks import):
    paths 32 folders deep; "N paths shortened" in the preview), so one odd
    bookmark cannot reject the whole import.
 5. "Import" → `import.bookmarks`; result line with counts and warnings;
-   "Remove bookmarks permission" link (`chrome.permissions.remove`) shown after
-   a successful import.
+   "Remove bookmarks permission" link (`chrome.permissions.remove`) shown whenever
+   the permission is granted.
 
 Worker: validates every URL (rejects `javascript:` / `data:` / `vbscript:`
 etc.), enforces `LIMITS.importEntries`, `LIMITS.importWorkspaces`,
