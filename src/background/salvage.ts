@@ -1,5 +1,5 @@
 /**
- * Per-item salvage of records that failed validation (review K). A record whose container is
+ * Per-item salvage of records that failed validation. A record whose container is
  * intact keeps every valid item; only the invalid items are reported as `dropped` (they go to
  * `corrupt:<key>`). Duplicate ids are re-assigned instead of dropped (both items are real data).
  * Pure: no storage access.

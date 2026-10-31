@@ -166,7 +166,7 @@ describe("WorkspaceRow grid", () => {
     expect(screen.getByRole("menu", { name: "Actions for Beta" })).toBeTruthy();
   });
 
-  it("cards move in two dimensions; ArrowRight goes to the next card, not the menu (C3.3)", () => {
+  it("cards move in two dimensions; ArrowRight goes to the next card, not the menu", () => {
     const metas = [...METAS, meta("d", "Delta")];
     render(<Grid card cols={2} metas={metas} />);
     primary(0).focus();
@@ -188,7 +188,7 @@ describe("WorkspaceRow grid", () => {
     expect(switchTo).not.toHaveBeenCalled();
   });
 
-  it("focus on an action (a click) makes its row the tab stop; removing it repairs focus (C2.1)", async () => {
+  it("focus on an action (a click) makes its row the tab stop; removing it repairs focus", async () => {
     const { rerender } = render(<Grid />);
     actionsBtn(2).focus();
     await waitFor(() => expect(primary(2).tabIndex).toBe(0));
@@ -197,7 +197,7 @@ describe("WorkspaceRow grid", () => {
     await waitFor(() => expect(document.activeElement).toBe(primary(1)));
   });
 
-  it("Enter in the rename box saves and returns focus to the primary cell (C2.2)", async () => {
+  it("Enter in the rename box saves and returns focus to the primary cell", async () => {
     const sent: RpcRequest[] = [];
     setTransport(async (msg: RpcRequest) => {
       sent.push(msg);
@@ -215,7 +215,7 @@ describe("WorkspaceRow grid", () => {
     expect(document.activeElement).toBe(primary(1));
   });
 
-  it("Escape cancels the rename and returns focus to the primary cell (C2.2)", async () => {
+  it("Escape cancels the rename and returns focus to the primary cell", async () => {
     render(<Grid />);
     primary(2).focus();
     key("F2");
@@ -299,7 +299,7 @@ function One(p: { meta: WorkspaceMeta; active: boolean; elsewhere: boolean; card
   );
 }
 
-describe("WorkspaceRow names and status (UI review C5.4, C2.8)", () => {
+describe("WorkspaceRow names and status", () => {
   const unsorted: WorkspaceMeta = { ...meta("u", ""), kind: "unsorted" };
   const name = () => rows()[0]?.querySelector('[role="gridcell"]')?.textContent ?? "";
 

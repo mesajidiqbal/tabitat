@@ -8,7 +8,7 @@ says **verify**.
 
 ## What was actually tested
 
-- **Chrome 156.0.8078.79 (macOS):** the Phase 1a spike (`docs/SPIKE.md`, experiments S1 to S14),
+- **Chrome 156.0.8078.79 (macOS):** the browser spike (experiments S1 to S14 recorded in the tests under tests/spike),
   and the Playwright end-to-end suite, which runs on installed Chrome.
 - **Brave 156.1.98.60 (macOS):** the same spike run. The e2e suite and the manual checklist
   (`docs/MANUAL-QA.md`) have not been run on Brave yet.
@@ -18,10 +18,10 @@ says **verify**.
 
 ## Fork matrix
 
-| Browser | Minimum version | Side panel API | `chrome.search` web search | New tab override (New Tab flavor) | Tab groups | `tabs.discard` replaces the tab id | Status |
+| Browser | Minimum version | Side panel API | `chrome.search` web search | New tab override | Tab groups | `tabs.discard` replaces the tab id | Status |
 |---|---|---|---|---|---|---|---|
 | Chrome | 121 (manifest) | Built in. `setOptions`/`getOptions` measured OK; `open()` needs a user gesture (S10) | Measured: opened the default engine in a new tab (S12) | Supported by `chrome_url_overrides`; Chrome may prompt users about new tab changes (ADR-004) | `tabs.group` and `tabGroups.update` measured OK on loading tabs (S8) | Yes, measured (S11); handled with `tabs.onReplaced` | Tested: spike and e2e on 156 |
-| Brave | Chromium 121 or later; Brave release mapping: verify | `setOptions`/`getOptions` measured OK, `open()` needs a gesture, same as Chrome (S10) | verify (measured on Chrome only) | verify. Brave has its own new tab page; not tested with the New Tab flavor | Spike run on Brave; per-browser split not recorded, verify | Spike run on Brave; per-browser split not recorded, verify | Spike only (156.1.98.60); manual QA pending |
+| Brave | Chromium 121 or later; Brave release mapping: verify | `setOptions`/`getOptions` measured OK, `open()` needs a gesture, same as Chrome (S10) | verify (measured on Chrome only) | verify. Brave has its own new tab page; not tested with the new tab override | Spike run on Brave; per-browser split not recorded, verify | Spike run on Brave; per-browser split not recorded, verify | Spike only (156.1.98.60); manual QA pending |
 | Edge | Chromium 121 or later; Edge release mapping: verify | verify (Edge has its own sidebar; support of `chrome.sidePanel` not confirmed) | verify | verify. Edge may show its own prompts about extension-controlled new tab pages | verify | verify | Untested, expected to work (Chromium) |
 | Vivaldi | Chromium 121 or later; Vivaldi release mapping: verify | verify | verify | verify | verify | verify | Untested, expected to work (Chromium) |
 | Opera | Chromium 121 or later; Opera release mapping: verify | verify | verify | verify | verify | verify | Untested, expected to work (Chromium) |
@@ -59,7 +59,7 @@ Open an issue at `https://github.com/mesajidiqbal/tabitat/issues` and include:
 
 1. Browser name and exact version (the About page: `chrome://version`, `brave://version`,
    `edge://version`, ...), operating system and version.
-2. Tabitat version and flavor (Options, About), and whether it was installed from the store, a
+2. Tabitat version (Options, About), and whether it was installed from the store, a
    release zip or source.
 3. What you did, what you expected, what happened. For a workspace switch, say how many tabs were
    involved and whether any were pinned, grouped or `chrome://` pages.

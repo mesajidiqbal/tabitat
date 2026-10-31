@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { Keys } from "../core/model/types";
+import type { WindowState } from "../core/model/types";
+import { Keys, PROVISIONAL_MS } from "../core/model/types";
+import { buildPlaceholderUrl } from "../core/ops/url";
 import { BgKeys, type RecoveryHint } from "./keys";
-import { type Harness, setup, stored } from "./testing/harness";
+import { type Harness, seedWorkspace, setup, stored } from "./testing/harness";
 
 const hint = (h: Harness) => stored<RecoveryHint>(h.fake, BgKeys.recoveryHint);
 const latestGen = (h: Harness) => stored<number[]>(h.fake, Keys.sessionsIndex)?.at(-1) as number;
@@ -109,5 +111,64 @@ describe("recovery:hint", () => {
     expect(hint(h)).toBeDefined();
     await h.svc.sessionGuard.take({ force: true });
     expect(hint(h)).toBeUndefined();
+  });
+});
+
+describe("tentative matches and the recovery banner (provisional)", () => {
+  const ph = (h: Harness, i: number) =>
+    buildPlaceholderUrl(h.placeholderBase, {
+      u: `https://a.example/${i}`,
+      t: `T${i}`,
+      w: "A",
+      s: `A-t${i}`,
+    });
+  const state = (h: Harness, w: number) => stored<WindowState>(h.fake, Keys.window(w));
+
+  it("a placeholder-hint match is verifying, without the banner, also after a browser restart", async () => {
+    const h = await setup({
+      before: (f) => {
+        seedWorkspace(f, "A", ["https://a.example/0", "https://a.example/1"]);
+        f.addWindow([
+          buildPlaceholderUrl(`chrome-extension://${f.extensionId}/suspended.html`, {
+            u: "https://a.example/0",
+            t: "T0",
+            w: "A",
+            s: "A-t0",
+          }),
+          buildPlaceholderUrl(`chrome-extension://${f.extensionId}/suspended.html`, {
+            u: "https://a.example/1",
+            t: "T1",
+            w: "A",
+            s: "A-t1",
+          }),
+        ]);
+      },
+    });
+    const [w] = h.fake.windowIds() as [number];
+    expect(h.fake.tabsOf(w)[0]?.url).toBe(ph(h, 0));
+    expect(state(h, w)).toMatchObject({ activeWorkspaceId: "A", verifying: true });
+    expect(state(h, w)?.provisional).toBeUndefined();
+    await h.restart({ browser: true });
+    const [w2] = h.fake.windowIds() as [number];
+    expect(w2).not.toBe(w);
+    expect(state(h, w2)).toMatchObject({ activeWorkspaceId: "A", verifying: true });
+    expect(state(h, w2)?.provisional).toBeUndefined();
+  });
+
+  it("a similarity match of a new window id is provisional; an extension update (same ids) is not", async () => {
+    const h = await setup({
+      windows: [["https://a.example/0", "https://a.example/1"]],
+      before: (f) => seedWorkspace(f, "A", ["https://a.example/0", "https://a.example/1"]),
+    });
+    const [w] = h.fake.windowIds() as [number];
+    expect(state(h, w)).toMatchObject({ activeWorkspaceId: "A", provisional: true });
+    // end the tentative period, then an extension update: session cleared, window ids kept
+    h.fake.advance(PROVISIONAL_MS);
+    await h.svc.tracker.flush(w);
+    expect(state(h, w)).toEqual({ activeWorkspaceId: "A", sessionEpoch: h.svc.ctx.epoch });
+    h.fake.session.clear();
+    await h.restart();
+    expect(state(h, w)).toMatchObject({ activeWorkspaceId: "A", verifying: true });
+    expect(state(h, w)?.provisional).toBeUndefined();
   });
 });

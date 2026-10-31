@@ -573,7 +573,7 @@ describe("WorkspaceEngine — other operations", () => {
   });
 });
 
-// ---------------------------------------------------------------- review fixes (A, B, E, G, J, L, M, N, P)
+// ---------------------------------------------------------------- regression fixes
 
 const opOf = (h: Harness, w: number) => stored<SwitchOp>(h.fake, Keys.opSwitch(w));
 
@@ -859,7 +859,7 @@ describe("WorkspaceEngine — abandon, ownership, closed-by-switch (L, M, N)", (
   });
 });
 
-describe("WorkspaceEngine — second-pass review fixes (S, V, X)", () => {
+describe("WorkspaceEngine — further regression fixes", () => {
   it("a navigation between revalidation and removal is saved from the last-known copy (S)", async () => {
     let raced = -1;
     const h = await world(3, {
@@ -906,5 +906,17 @@ describe("WorkspaceEngine — second-pass review fixes (S, V, X)", () => {
     h.fake.local.set(Keys.wsPrev("B"), { tabs: { tabs: [], updatedAt: 1, rev: 0 }, savedAt: 1 });
     await h.ok("workspace.delete", { id: "B" });
     expect(stored(h.fake, Keys.wsPrev("B"))).toBeUndefined();
+  });
+});
+
+describe("retry timer", () => {
+  it("a failing op listing in the scheduled retry is logged, not an unhandled rejection", async () => {
+    const h = await setup({ windows: [["https://a.example/"]], services: { retryDelayMs: 1 } });
+    const engine = h.svc.engine as unknown as { scheduleRetry(): void };
+    h.fake.failNext("storage.get", { times: 1, when: (arg) => arg === null });
+    engine.scheduleRetry();
+    await new Promise((r) => setTimeout(r, 10));
+    await settle();
+    expect(h.log.errors.some((e) => String(e[0]).includes("resumePending (retry)"))).toBe(true);
   });
 });

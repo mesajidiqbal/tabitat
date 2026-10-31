@@ -28,7 +28,7 @@ describe("classifyUrl", () => {
     ["ftp://ftp.example.com/x", "placeholder"],
     ["chrome://settings", "direct"],
     ["about:blank", "direct"],
-    // other browsers' internal pages cannot be created on Chrome (spike S13)
+    // other browsers' internal pages cannot be created on Chrome
     ["edge://flags", "skip"],
     ["brave://rewards", "skip"],
     ["vivaldi://about", "skip"],

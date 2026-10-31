@@ -11,7 +11,7 @@ const renderConfirm = (onConfirm = vi.fn()) => {
 };
 
 describe("ConfirmAction (DOM)", () => {
-  it("is an inline group labelled by its prompt, not a modal dialog (C3.4)", async () => {
+  it("is an inline group labelled by its prompt, not a modal dialog", async () => {
     renderConfirm();
     screen.getByRole("button", { name: "Empty trash" }).click();
     const group = await screen.findByRole("group", { name: "Delete everything?" });

@@ -1,5 +1,5 @@
 /**
- * Which browser-internal schemes the running browser can open directly (spike S13: creating
+ * Which browser-internal schemes the running browser can open directly (measured on Chrome: creating
  * another browser's internal scheme yields an empty tab). Detected from User-Agent Client Hints.
  */
 interface BrandInfo {

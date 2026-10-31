@@ -6,7 +6,7 @@ import s from "./options.module.css";
 
 /**
  * Inline two-step confirmation for a destructive action (no `confirm()` dialog). It is part of
- * the page, not an overlay, so it does not claim to be modal (review C3.4): a `group` labelled by
+ * the page, not an overlay, so it does not claim to be modal: a `group` labelled by
  * its prompt, no focus trap. Opening it moves focus to Cancel (the least destructive choice);
  * Escape cancels; focus returns to the trigger afterwards.
  */

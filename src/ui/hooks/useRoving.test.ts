@@ -40,7 +40,7 @@ describe("rovingAction", () => {
   });
 });
 
-describe("rovingAction with columns (cards, C3.3)", () => {
+describe("rovingAction with columns (cards)", () => {
   // 7 cards in 3 columns:  0 1 2 / 3 4 5 / 6
   const f = (index: number) => ({ kind: "focus", index });
 

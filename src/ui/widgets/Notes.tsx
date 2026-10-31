@@ -1,5 +1,5 @@
 /**
- * Notes widget (docs/PHASE4.md §4): scope switch, textarea with 500 ms autosave, conflict notice
+ * Notes widget: scope switch, textarea with 500 ms autosave, conflict notice
  * that keeps the draft ("Changed elsewhere · Reload / Keep mine"), Preview (light markdown).
  */
 import { useState } from "preact/hooks";

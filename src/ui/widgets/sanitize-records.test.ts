@@ -1,9 +1,9 @@
-/** The Phase 4 record sanitizers in records.ts / src/ui/sanitize.ts (todos, notes, pomodoro, rev). */
+/** The record sanitizers in records.ts / src/ui/sanitize.ts (todos, notes, pomodoro, rev). */
 import { describe, expect, it } from "vitest";
 import { sanitizeRev } from "../sanitize";
 import { sanitizeNote, sanitizePomodoro, sanitizeTodoList } from "./records";
 
-describe("Phase 4 record sanitizers", () => {
+describe("record sanitizers", () => {
   it("sanitizeTodoList keeps valid items, defaults fields, missing = empty at rev 0", () => {
     expect(sanitizeTodoList(undefined)).toEqual({ items: [], rev: 0 });
     const out = sanitizeTodoList({

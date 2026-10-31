@@ -1,5 +1,5 @@
 /**
- * First-install welcome tour (docs/PHASE5.md §1). Runs from `runtime.onInstalled` with
+ * First-install welcome tour. Runs from `runtime.onInstalled` with
  * `reason === "install"` only (never on update or reload), after init resolved, and opens
  * `onboarding.html` unless `meta.onboardedAt` is already set.
  */

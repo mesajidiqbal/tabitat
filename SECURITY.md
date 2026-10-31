@@ -7,7 +7,7 @@ Please do not open a public issue for a security problem. Report it privately in
 - GitHub private vulnerability reporting: `https://github.com/mesajidiqbal/tabitat/security/advisories/new`
 - Email: `mesajidiqbal@gmail.com` with the subject "Tabitat security"
 
-Include the Tabitat version and flavor (Options, About), the browser and version, what you did,
+Include the Tabitat version (Options, About), the browser and version, what you did,
 what you expected and what happened, and if you can, a minimal reproduction. Please do not include
 your own browsing data; a synthetic example is enough.
 
@@ -22,7 +22,7 @@ latest release (or the latest Chrome Web Store version).
 
 ## Scope
 
-In scope: the Tabitat extension in this repository (both flavors, the service worker, every
+In scope: the Tabitat extension in this repository (the service worker, every
 extension page, the build and release workflows) and its handling of stored data, imports and
 backups. Examples: a way to make Tabitat make a network request, run script from stored or
 imported data, restore a `javascript:`, `data:` or `vbscript:` URL, escape the notes renderer, or

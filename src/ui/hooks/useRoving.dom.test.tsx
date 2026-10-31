@@ -70,7 +70,7 @@ describe("useRoving (DOM)", () => {
     expect(tabStops().map((x) => x.textContent)).toEqual(["b2"]);
   });
 
-  it("removing the last item hands focus to onEmpty (e.g. the section heading, C2.3)", async () => {
+  it("removing the last item hands focus to onEmpty (e.g. the section heading)", async () => {
     const opts = { onEmpty: vi.fn(() => focusFirst("missing", "list-h")) };
     const Page = ({ items }: { items: string[] }) => (
       <>

@@ -1,0 +1,1 @@
+import{t as e}from"./errors-Dif5AEGZ.js";import{t}from"./errors-B4yH1Vce.js";function n(n){return n instanceof e?t(n.code,n.message):t(`internal`,n instanceof Error?n.message:String(n))}var r=t=>t instanceof e&&t.code===`conflict`;export{r as n,n as t};

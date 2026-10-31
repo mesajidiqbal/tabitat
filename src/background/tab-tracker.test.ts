@@ -7,8 +7,11 @@ import type {
   WorkspaceMeta,
   WorkspaceTabs,
 } from "../core/model/types";
-import { Keys, LIMITS } from "../core/model/types";
+import { Keys, LIMITS, PROVISIONAL_MS } from "../core/model/types";
+import { buildPlaceholderUrl } from "../core/ops/url";
 import { BgKeys } from "./keys";
+import { Lane } from "./lanes";
+import { UNSORTED_SWEEP_GRACE_MS } from "./tab-tracker";
 import { type Harness, seedWorkspace, setup, stored } from "./testing/harness";
 
 beforeEach(() => {
@@ -312,6 +315,52 @@ describe("TabTracker", () => {
     expect(await h.svc.repo.getWorkspaceTabs(wsId)).not.toBeNull();
   });
 
+  it("worker-made names are localized, with an English fallback", async () => {
+    const h = await setup({
+      windows: [["https://a.example/"], ["https://b.example/"]],
+      before: (f) => {
+        f.messages.set("unsortedWindowName", "Sin ordenar (ventana $1)");
+        f.messages.set("closedWindowName", "Ventana cerrada $1");
+      },
+    });
+    const [w1, w2] = h.fake.windowIds() as [number, number];
+    await h.svc.tracker.flush(w1);
+    const ws = stored<WindowState>(h.fake, Keys.window(w1))?.activeWorkspaceId as string;
+    expect(stored<WorkspaceMeta>(h.fake, Keys.wsMeta(ws))?.name).toBe(
+      `Sin ordenar (ventana ${w1})`,
+    );
+    // a window closed before its first snapshot (no workspace yet) goes to the trash by name
+    h.fake.closeWindow(w2);
+    await tick(0);
+    await h.svc.lanes.run([Lane.trash], async () => {});
+    const item = stored<Trash>(h.fake, Keys.trash)?.items.at(-1);
+    expect(item?.kind === "workspace" && item.meta.name).toBe(`Ventana cerrada ${w2}`);
+    // no translation: English
+    h.fake.messages.clear();
+    const w3 = h.fake.addWindow(["https://c.example/"]);
+    await h.svc.tracker.flush(w3);
+    const ws3 = stored<WindowState>(h.fake, Keys.window(w3))?.activeWorkspaceId as string;
+    expect(stored<WorkspaceMeta>(h.fake, Keys.wsMeta(ws3))?.name).toBe(`Unsorted (window ${w3})`);
+    h.svc.tracker.stop();
+  });
+
+  it("the last-known window cache keeps no data: favicons", async () => {
+    const h = await setup({ windows: [["https://z.example/"]] });
+    const w = h.fake.windowIds()[0] as number;
+    // Raw tab events (not the sanitized windows.get path) feed the cache.
+    h.fake.openTab(w, { url: "https://a.example/", favIconUrl: "data:image/png;base64,AAAA" });
+    h.fake.openTab(w, { url: "https://b.example/", favIconUrl: "https://b.example/favicon.ico" });
+    await tick(0);
+    await h.svc.tracker.lkSettled();
+    const lk = h.fake.session.get(BgKeys.lk(w)) as { tabs: Array<{ favIconUrl?: string }> };
+    expect(lk.tabs.map((t) => t.favIconUrl)).toEqual([
+      undefined,
+      undefined,
+      "https://b.example/favicon.ico",
+    ]);
+    h.svc.tracker.stop();
+  });
+
   it("activation, moves, groups and attach mark the window dirty", async () => {
     const h = await named(["https://a.example/", "https://b.example/"]);
     const ids = h.fake.tabsOf(h.w).map((t) => t.id);
@@ -328,7 +377,7 @@ describe("TabTracker", () => {
     h.svc.tracker.stop();
   });
 
-  it("window closed within the debounce window: the new URL is saved (review bug 2 / C)", async () => {
+  it("window closed within the debounce window: the new URL is saved", async () => {
     const h = await named(["https://a.example/", "https://b.example/"]);
     const b = h.fake.tabsOf(h.w)[1]?.id as number;
     h.fake.navigate(b, "https://b.example/new", "New");
@@ -399,5 +448,226 @@ describe("TabTracker", () => {
     h.fake.openTab(h.w, ph("dragged")); // B no longer has it: it belongs here now
     await tick(1000);
     expect(tabsOf(h, h.wsId)).toEqual(["https://a.example/", "https://b.example/dragged"]);
+  });
+});
+
+describe("late windows (restored after init) and post-grace housekeeping", () => {
+  const ph = (h: Harness, ws: string, i: number) =>
+    buildPlaceholderUrl(h.placeholderBase, {
+      u: `https://${ws.toLowerCase()}.example/${i}`,
+      t: `T${i}`,
+      w: ws,
+      s: `${ws}-t${i}`,
+    });
+  const two = (ws: string) => [`https://${ws}.example/0`, `https://${ws}.example/1`];
+  const seeded = () =>
+    setup({
+      windows: [["https://other.example/"]],
+      before: (f) => {
+        seedWorkspace(f, "A", two("a"));
+        seedWorkspace(f, "B", two("b"));
+      },
+    });
+  const unsortedCount = (h: Harness) =>
+    (stored<string[]>(h.fake, Keys.wsIndex) ?? []).filter(
+      (id) => stored<WorkspaceMeta>(h.fake, Keys.wsMeta(id))?.kind === "unsorted",
+    ).length;
+
+  it("a window of placeholders stamped w=A binds to A (verifying), not a new Unsorted", async () => {
+    const h = await seeded();
+    const before = unsortedCount(h);
+    const w = h.fake.addWindow([ph(h, "A", 0), ph(h, "A", 1)]);
+    expect(await h.svc.tracker.snapshotNow(w)).not.toBe("created");
+    expect(stored<WindowState>(h.fake, Keys.window(w))).toMatchObject({
+      activeWorkspaceId: "A",
+      verifying: true,
+    });
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.provisional).toBeUndefined();
+    expect(stored(h.fake, Keys.wsPrev("A"))).toBeDefined();
+    expect(unsortedCount(h)).toBe(before);
+    h.svc.tracker.stop();
+  });
+
+  it("similarity binds provisionally (storage generation first); unrelated or one-tab windows get Unsorted", async () => {
+    const h = await seeded();
+    const gens = (stored<number[]>(h.fake, Keys.sessionsIndex) ?? []).length;
+    const w = h.fake.addWindow(two("b"));
+    await h.svc.tracker.flush(w);
+    expect(stored<WindowState>(h.fake, Keys.window(w))).toMatchObject({
+      activeWorkspaceId: "B",
+      provisional: true,
+    });
+    expect((stored<number[]>(h.fake, Keys.sessionsIndex) ?? []).length).toBe(gens + 1);
+    // B is owned now: a second copy of its tabs is a new Unsorted window
+    const before = unsortedCount(h);
+    const w2 = h.fake.addWindow(two("b"));
+    expect(await h.svc.tracker.snapshotNow(w2)).toBe("created");
+    const w3 = h.fake.addWindow(["https://unrelated.example/1", "https://unrelated.example/2"]);
+    expect(await h.svc.tracker.snapshotNow(w3)).toBe("created");
+    // a single shared URL is no evidence
+    seedWorkspace(h.fake, "C", ["https://c.example/0"]);
+    const w4 = h.fake.addWindow(["https://c.example/0"]);
+    expect(await h.svc.tracker.snapshotNow(w4)).toBe("created");
+    expect(unsortedCount(h)).toBe(before + 3);
+    h.svc.tracker.stop();
+  });
+
+  it("the session-gen alarm ends a stale tentative match without a tab event", async () => {
+    const h = await seeded();
+    const w = h.fake.addWindow(two("a"));
+    await h.svc.tracker.flush(w);
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.provisional).toBe(true);
+    await h.svc.onAlarm("session-gen");
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.provisional).toBe(true);
+    h.fake.advance(PROVISIONAL_MS);
+    vi.setSystemTime(h.fake.clock);
+    await h.svc.onAlarm("session-gen");
+    expect(stored<WindowState>(h.fake, Keys.window(w))).toEqual({
+      activeWorkspaceId: "A",
+      sessionEpoch: h.svc.ctx.epoch,
+    });
+    expect(stored(h.fake, Keys.wsPrev("A"))).toBeUndefined();
+    h.svc.tracker.stop();
+  });
+
+  it("similarity takes an unowned Unsorted only while the startup sweep plans it", async () => {
+    const h = await setup({
+      windows: [["https://other.example/"]],
+      before: (f) => {
+        seedWorkspace(f, "U", two("u"), { kind: "unsorted" });
+      },
+    });
+    // U was not claimed at startup: planned, so a late-restored window may take it back
+    const w = h.fake.addWindow(two("u"));
+    await h.svc.tracker.flush(w);
+    expect(stored<WindowState>(h.fake, Keys.window(w))).toMatchObject({
+      activeWorkspaceId: "U",
+      provisional: true,
+    });
+    // an Unsorted workspace that is no window's (switched away from) after startup: not planned
+    seedWorkspace(h.fake, "V", two("v"), { kind: "unsorted" });
+    seedWorkspace(h.fake, "N", two("n"));
+    const w2 = h.fake.addWindow(two("v"));
+    expect(await h.svc.tracker.snapshotNow(w2)).toBe("created");
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs("V"))?.tabs.map((t) => t.url)).toEqual(
+      two("v"),
+    );
+    // a named workspace still matches by similarity, a placeholder hint matches V
+    const w3 = h.fake.addWindow(two("n"));
+    await h.svc.tracker.flush(w3);
+    expect(stored<WindowState>(h.fake, Keys.window(w3))?.activeWorkspaceId).toBe("N");
+    const w4 = h.fake.addWindow([ph(h, "V", 0), ph(h, "V", 1)]);
+    await h.svc.tracker.flush(w4);
+    expect(stored<WindowState>(h.fake, Keys.window(w4))).toMatchObject({
+      activeWorkspaceId: "V",
+      verifying: true,
+    });
+    h.svc.tracker.stop();
+  });
+
+  it("a late match clears recovery:hint once its generation is matched", async () => {
+    const h = await seeded();
+    const tabsA = stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))?.tabs ?? [];
+    const index = stored<number[]>(h.fake, Keys.sessionsIndex) ?? [];
+    h.fake.local.set(Keys.sessionGen(500), {
+      id: 500,
+      takenAt: 1,
+      windows: [{ windowId: 77, workspaceId: "A", tabs: tabsA }],
+    });
+    h.fake.local.set(Keys.sessionsIndex, [...index, 500]);
+    h.fake.local.set(BgKeys.recoveryHint, { generation: 500, unmatchedWindows: 1, at: 1 });
+    const w = h.fake.addWindow([ph(h, "A", 0), ph(h, "A", 1)]);
+    await h.svc.tracker.flush(w);
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.activeWorkspaceId).toBe("A");
+    expect(h.fake.local.has(BgKeys.recoveryHint)).toBe(false);
+    h.svc.tracker.stop();
+  });
+
+  it("late similarity matches in a burst add one storage-only generation", async () => {
+    const h = await setup({
+      windows: [["https://other.example/"]],
+      before: (f) => {
+        for (const id of ["A", "B", "C"]) seedWorkspace(f, id, two(id.toLowerCase()));
+      },
+    });
+    const gens = (stored<number[]>(h.fake, Keys.sessionsIndex) ?? []).length;
+    for (const id of ["a", "b", "c"]) await h.svc.tracker.flush(h.fake.addWindow(two(id)));
+    expect((stored<number[]>(h.fake, Keys.sessionsIndex) ?? []).length).toBe(gens + 1);
+    h.svc.tracker.stop();
+  });
+
+  it("the sweep keeps an Unsorted workspace a pending switch refers to", async () => {
+    const h = await setup({
+      windows: [["https://keep.example/"]],
+      before: (f) => {
+        seedWorkspace(f, "U", two("u"), { kind: "unsorted" });
+      },
+    });
+    h.fake.local.set(Keys.opSwitch(999), validOp(999, "U", h.svc.ctx.epoch));
+    h.fake.advance(UNSORTED_SWEEP_GRACE_MS);
+    vi.setSystemTime(h.fake.clock);
+    expect(await h.svc.tracker.runUnsortedSweep()).toEqual([]);
+    expect(stored(h.fake, Keys.wsMeta("U"))).toBeDefined();
+    h.svc.tracker.stop();
+  });
+
+  it("the sweep trashes an Unsorted workspace holding only saved links", async () => {
+    const link = { id: "r1", url: "https://saved.example/", title: "Saved", order: 0, addedAt: 1 };
+    const h = await setup({
+      windows: [["https://keep.example/"]],
+      before: (f) => {
+        seedWorkspace(f, "L", ["chrome://newtab/"], { kind: "unsorted", resources: [link] });
+      },
+    });
+    h.fake.advance(UNSORTED_SWEEP_GRACE_MS);
+    vi.setSystemTime(h.fake.clock);
+    await h.svc.onAlarm("session-gen");
+    expect(stored(h.fake, Keys.wsMeta("L"))).toBeUndefined();
+    const items = stored<Trash>(h.fake, Keys.trash)?.items ?? [];
+    expect(items.map((i) => (i.kind === "workspace" ? i.meta.resources : null))).toEqual([[link]]);
+    h.svc.tracker.stop();
+  });
+
+  it("after a restart's grace period, unclaimed Unsorted workspaces go to the trash", async () => {
+    const h = await setup({
+      windows: [["https://keep.example/"]],
+      before: (f) => {
+        seedWorkspace(f, "U1", ["https://u1.example/0", "https://u1.example/1"], {
+          kind: "unsorted",
+        });
+        seedWorkspace(f, "U2", ["https://u2.example/0", "https://u2.example/1"], {
+          kind: "unsorted",
+        });
+        seedWorkspace(f, "U3", ["chrome://newtab/"], { kind: "unsorted" });
+        seedWorkspace(f, "N", ["https://n.example/"]);
+      },
+    });
+    // planned at init (context reset)
+    expect(
+      (h.fake.session.get(BgKeys.unsortedSweep) as { ids: string[] } | undefined)?.ids.sort(),
+    ).toEqual(["U1", "U2", "U3"]);
+    // during the grace a late-restored window claims U2
+    const w = h.fake.addWindow([ph(h, "U2", 0), ph(h, "U2", 1)]);
+    await h.svc.tracker.flush(w);
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.activeWorkspaceId).toBe("U2");
+    await h.svc.onAlarm("session-gen");
+    expect(stored(h.fake, Keys.wsMeta("U1"))).toBeDefined(); // not due yet
+    h.fake.advance(UNSORTED_SWEEP_GRACE_MS);
+    vi.setSystemTime(h.fake.clock);
+    await h.svc.onAlarm("session-gen");
+    expect(stored(h.fake, Keys.wsMeta("U1"))).toBeUndefined();
+    expect(stored(h.fake, Keys.wsMeta("U3"))).toBeUndefined(); // nothing restorable: no trash
+    expect(stored(h.fake, Keys.wsMeta("U2"))).toBeDefined();
+    expect(stored(h.fake, Keys.wsMeta("N"))).toBeDefined();
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).not.toContain("U1");
+    const items = stored<Trash>(h.fake, Keys.trash)?.items ?? [];
+    expect(items.map((i) => (i.kind === "workspace" ? i.meta.id : i.kind))).toEqual(["U1"]);
+    expect(h.fake.session.get(BgKeys.unsortedSweep)).toBeUndefined();
+    // a worker restart (no context reset) plans nothing; restore brings U1 back
+    await h.restart();
+    expect(h.fake.session.get(BgKeys.unsortedSweep)).toBeUndefined();
+    await h.ok("trash.restore", { trashId: items[0]?.id as string });
+    expect(stored<WorkspaceMeta>(h.fake, Keys.wsMeta("U1"))?.kind).toBe("unsorted");
+    h.svc.tracker.stop();
   });
 });

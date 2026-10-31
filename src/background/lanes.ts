@@ -58,6 +58,5 @@ export const Lane = {
   wsMeta: "key:ws:meta",
   trash: "key:trash",
   sessions: "key:sessions",
-  recentlyClosed: "key:recentlyClosed",
   global: GLOBAL_LANE,
 } as const;

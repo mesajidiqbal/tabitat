@@ -1,5 +1,5 @@
 /**
- * Dashboard settings writes (docs/PHASE4.md §4 Customize): `settings.update` with `expectedRev`,
+ * Dashboard settings writes: `settings.update` with `expectedRev`,
  * one at a time in call order, each patch computed from the latest known settings when it runs
  * (so quick successive toggles never undo each other). A `conflict` drops the queued patches,
  * re-reads storage and shows a notice, like the options page.

@@ -12,6 +12,7 @@ import { Keys } from "../core/model/types";
 import type { CommandType } from "../messaging/commands";
 import { PayloadSchemas } from "../messaging/schemas";
 import { badgeText } from "./badge";
+import { mergeOrder, recordLanes } from "./handlers";
 import { BgKeys } from "./keys";
 import { PANEL_SETTLE_MS } from "./services";
 import { seedWorkspace, settle, setup, stored } from "./testing/harness";
@@ -117,7 +118,14 @@ describe("record commands", () => {
     });
     await h.ok("workspace.reorder", { ids: ["B", "A"] });
     expect(stored(h.fake, Keys.wsIndex)).toEqual(["B", "A"]);
-    expect(await h.rpc("workspace.reorder", { ids: ["B"] })).toMatchObject({ code: "invalid" });
+    // a stale list is merged: unknown ids dropped, ids it lacks keep their place
+    await h.ok("workspace.reorder", { ids: ["gone", "A", "B"] });
+    expect(stored(h.fake, Keys.wsIndex)).toEqual(["A", "B"]);
+    await h.ok("workspace.reorder", { ids: ["B"] });
+    expect(stored(h.fake, Keys.wsIndex)).toEqual(["A", "B"]);
+    expect(await h.rpc("workspace.reorder", { ids: ["B", "B"] })).toMatchObject({
+      code: "invalid",
+    });
   });
 
   it("links: add, remove to trash, restore, purge", async () => {
@@ -205,6 +213,75 @@ describe("record commands", () => {
     expect(stored<Trash>(h.fake, Keys.trash)?.items).toEqual([]);
     await h.ok("workspace.delete", { id: "A" });
     expect(await h.ok("trash.purge", {})).toBe(1);
+  });
+
+  it("purging a deleted workspace removes its notes and todos; restore keeps them", async () => {
+    const h = await setup({
+      before: (f) => {
+        seedWorkspace(f, "A", ["https://a.example/"]);
+        seedWorkspace(f, "B", ["https://b.example/"]);
+      },
+    });
+    await h.ok("note.set", { scope: "A", content: "secret" });
+    await h.ok("todo.set", { scope: "A", items: [todo("a")] });
+    await h.ok("note.set", { scope: "B", content: "keep" });
+    await h.ok("note.set", { scope: "global", content: "global" });
+    // delete -> restore: notes reattach
+    const first = await h.ok("workspace.delete", { id: "A" });
+    expect(stored(h.fake, Keys.notes("A"))).toBeDefined();
+    await h.ok("trash.restore", { trashId: first.trashId });
+    expect(stored(h.fake, Keys.wsMeta("A"))).toBeDefined();
+    expect(stored(h.fake, Keys.notes("A"))).toMatchObject({ content: "secret" });
+    // delete -> purge (Delete forever): gone
+    const second = await h.ok("workspace.delete", { id: "A" });
+    expect(await h.ok("trash.purge", { trashId: second.trashId })).toBe(1);
+    expect(stored(h.fake, Keys.notes("A"))).toBeUndefined();
+    expect(stored(h.fake, Keys.todos("A"))).toBeUndefined();
+    expect(stored(h.fake, Keys.notes("B"))).toMatchObject({ content: "keep" });
+    expect(stored(h.fake, Keys.notes("global"))).toMatchObject({ content: "global" });
+  });
+
+  it("a purge keeps the notes of a live workspace with the same id, and of other trash copies", async () => {
+    const h = await setup({ before: (f) => seedWorkspace(f, "A", ["https://a.example/"]) });
+    await h.ok("note.set", { scope: "A", content: "mine" });
+    const one = await h.ok("workspace.delete", { id: "A" });
+    seedWorkspace(h.fake, "A", []); // a live workspace took the id back
+    await h.ok("trash.purge", { trashId: one.trashId });
+    expect(stored(h.fake, Keys.notes("A"))).toMatchObject({ content: "mine" });
+    // two trash copies of A: purging one keeps the notes for the other
+    const two = await h.ok("workspace.delete", { id: "A" });
+    seedWorkspace(h.fake, "A", []);
+    const three = await h.ok("workspace.delete", { id: "A" });
+    await h.ok("trash.purge", { trashId: two.trashId });
+    expect(stored(h.fake, Keys.notes("A"))).toBeDefined();
+    await h.ok("trash.purge", { trashId: three.trashId });
+    expect(stored(h.fake, Keys.notes("A"))).toBeUndefined();
+  });
+
+  it("deleteAll + Empty trash, and the expiry alarm, remove scoped notes and todos", async () => {
+    const h = await setup({
+      before: (f) => {
+        seedWorkspace(f, "A", ["https://a.example/"]);
+        seedWorkspace(f, "B", ["https://b.example/"]);
+      },
+    });
+    await h.ok("note.set", { scope: "A", content: "a" });
+    await h.ok("todo.set", { scope: "B", items: [todo("b")] });
+    await h.ok("workspace.deleteAll", {});
+    expect(stored(h.fake, Keys.notes("A"))).toBeDefined();
+    await h.ok("trash.purge", {});
+    expect(stored(h.fake, Keys.notes("A"))).toBeUndefined();
+    expect(stored(h.fake, Keys.todos("B"))).toBeUndefined();
+
+    seedWorkspace(h.fake, "C", ["https://c.example/"]);
+    await h.ok("note.set", { scope: "C", content: "c" });
+    await h.ok("workspace.delete", { id: "C" });
+    h.fake.advance(29 * 24 * 60 * 60 * 1000);
+    await h.svc.onAlarm("trash-purge");
+    expect(stored(h.fake, Keys.notes("C"))).toBeDefined();
+    h.fake.advance(2 * 24 * 60 * 60 * 1000);
+    await h.svc.onAlarm("trash-purge");
+    expect(stored(h.fake, Keys.notes("C"))).toBeUndefined();
   });
 
   it("tabs.park saves the tab as a link before closing it", async () => {
@@ -800,5 +877,300 @@ describe("system.onboarded", () => {
     h.fake.local.delete(Keys.meta);
     expect(await h.ok("system.onboarded", {})).toBeNull();
     expect(stored(h.fake, Keys.meta)).toBeUndefined();
+  });
+});
+
+describe("workspace.deleteAll", () => {
+  it("trashes every workspace (named and Unsorted), clears the index and detaches windows", async () => {
+    const h = await setup({
+      windows: [["https://a.example/"], ["https://b.example/"]],
+      before: (f) => {
+        seedWorkspace(f, "A", ["https://a.example/"]);
+        seedWorkspace(f, "U", [], { kind: "unsorted" });
+        f.local.set(Keys.todos("A"), { items: [todo("x")], rev: 1 });
+        f.local.set(Keys.notes("global"), { content: "n", updatedAt: 1, rev: 1 });
+      },
+    });
+    const [w1, w2] = h.fake.windowIds() as [number, number];
+    // the first window matched workspace A at init
+    expect(stored<WindowState>(h.fake, Keys.window(w1))?.activeWorkspaceId).toBe("A");
+    const before = stored<Trash>(h.fake, Keys.trash)?.items.length ?? 0;
+    const index = stored<string[]>(h.fake, Keys.wsIndex) ?? [];
+    expect(await h.ok("workspace.deleteAll", {})).toEqual({ workspaces: index.length });
+    const items = stored<Trash>(h.fake, Keys.trash)?.items ?? [];
+    expect(items).toHaveLength(before + index.length);
+    expect(items.filter((i) => i.kind === "workspace").map((i) => i.id).length).toBe(index.length);
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).toEqual([]);
+    for (const id of index) {
+      expect(h.fake.local.has(Keys.wsMeta(id))).toBe(false);
+      expect(h.fake.local.has(Keys.wsTabs(id))).toBe(false);
+    }
+    expect(stored<WindowState>(h.fake, Keys.window(w1))?.activeWorkspaceId).toBeNull();
+    expect(stored<WindowState>(h.fake, Keys.window(w2))?.activeWorkspaceId ?? null).toBeNull();
+    // notes and todos stay; the tabs of the open window stay
+    expect(h.fake.local.has(Keys.todos("A"))).toBe(true);
+    expect(h.fake.local.has(Keys.notes("global"))).toBe(true);
+    expect(h.fake.tabsOf(w1).length).toBeGreaterThan(0);
+    // restoring one from the trash brings it back
+    const trashed = items.find((i) => i.kind === "workspace" && i.meta.id === "A");
+    await h.ok("trash.restore", { trashId: trashed?.id as string });
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).toEqual(["A"]);
+  });
+
+  it("is busy while a switch runs", async () => {
+    const h = await setup({
+      windows: [["https://a.example/"]],
+      before: (f) => seedWorkspace(f, "A", ["https://a.example/"]),
+    });
+    const w = h.fake.windowIds()[0] as number;
+    h.svc.engine.lockWindow(w);
+    expect(await h.rpc("workspace.deleteAll", {})).toMatchObject({ code: "busy" });
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).toContain("A");
+    h.svc.engine.unlockWindow(w);
+    expect(await h.ok("workspace.deleteAll", {})).toMatchObject({ workspaces: expect.any(Number) });
+  });
+});
+
+describe("data.eraseAll", () => {
+  it("removes every record, restores defaults, keeps onboardedAt and re-inits", async () => {
+    const h = await setup({
+      windows: [["https://a.example/"]],
+      before: (f) => {
+        seedWorkspace(f, "A", ["https://a.example/"]);
+        f.local.set(Keys.todos("A"), { items: [todo("x")], rev: 1 });
+        f.local.set(Keys.notes("global"), { content: "n", updatedAt: 1, rev: 1 });
+        f.local.set(Keys.pomodoro, { phase: "work", endsAt: 1, round: 1 });
+        f.local.set(BgKeys.syncStatus, { enabled: false });
+        f.local.set(BgKeys.corrupt("ws:meta:zzz"), { bad: true });
+        f.local.set(Keys.opSwitch(99), { stale: true });
+      },
+    });
+    await h.ok("settings.update", { patch: { theme: "dark" } });
+    await h.ok("system.onboarded", {});
+    const onboardedAt = stored<Meta>(h.fake, Keys.meta)?.onboardedAt;
+    h.fake.local.set(Keys.opSwitch(99), { stale: true });
+    h.fake.session.set("lk:123", { tabs: [], groups: [] });
+
+    h.fake.clock += 1000;
+    expect(await h.ok("data.eraseAll", {})).toBeNull();
+
+    const keys = [...h.fake.local.keys()];
+    for (const gone of [
+      Keys.wsMeta("A"),
+      Keys.wsTabs("A"),
+      Keys.todos("A"),
+      Keys.notes("global"),
+      Keys.pomodoro,
+      BgKeys.syncStatus,
+      BgKeys.corrupt("ws:meta:zzz"),
+      Keys.opSwitch(99),
+    ]) {
+      expect(keys).not.toContain(gone);
+    }
+    expect(stored<Trash>(h.fake, Keys.trash)?.items).toEqual([]);
+    // the open window gets its Unsorted workspace at once, holding its tabs
+    const index = stored<string[]>(h.fake, Keys.wsIndex) ?? [];
+    expect(index).toHaveLength(1);
+    expect(stored<WorkspaceMeta>(h.fake, Keys.wsMeta(index[0] as string))?.kind).toBe("unsorted");
+    const w = h.fake.windowIds()[0] as number;
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.activeWorkspaceId).toBe(index[0]);
+    expect(stored<{ theme: string }>(h.fake, Keys.settings)?.theme).toBe("system");
+    const meta = stored<Meta>(h.fake, Keys.meta);
+    expect(meta?.onboardedAt).toBe(onboardedAt);
+    expect(meta?.installedAt).toBe(h.fake.clock);
+    expect(h.fake.session.has("lk:123")).toBe(false);
+    expect(h.fake.session.has(Keys.epoch)).toBe(true);
+    expect(h.svc.initReport?.errors).toEqual([]);
+    expect(await h.svc.ctx.ports.alarms.getAll()).toContain("flush-dirty");
+    // still working: a workspace can be created again
+    const created = await h.ok("workspace.create", { name: "New", color: "blue" });
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).toEqual([...index, created.id]);
+  });
+
+  it("without onboardedAt, init writes a fresh meta; busy while a switch runs", async () => {
+    const h = await setup({ before: (f) => seedWorkspace(f, "A", []) });
+    h.svc.engine.lockWindow(1);
+    expect(await h.rpc("data.eraseAll", {})).toMatchObject({ code: "busy" });
+    expect(h.fake.local.has(Keys.wsMeta("A"))).toBe(true);
+    h.svc.engine.unlockWindow(1);
+    await h.ok("data.eraseAll", {});
+    expect(stored<Meta>(h.fake, Keys.meta)?.onboardedAt).toBeUndefined();
+    expect(stored<Meta>(h.fake, Keys.meta)?.schemaVersion).toBe(1);
+  });
+});
+
+describe("regression fixes", () => {
+  it("mergeOrder: named ids take their places in the current order; repeats are refused", () => {
+    expect(mergeOrder(["A", "U", "B", "C"], ["C", "A", "B"])).toEqual(["C", "U", "A", "B"]);
+    // a page that missed a new Unsorted (N) and a deletion (X)
+    expect(mergeOrder(["A", "N", "B"], ["B", "X", "A"])).toEqual(["B", "N", "A"]);
+    expect(mergeOrder(["A", "B"], ["A", "A"])).toBeNull();
+  });
+
+  it("eraseAll re-runs init inside its lane without deadlocking on a dirty window (C1)", async () => {
+    const h = await setup({
+      windows: [["https://a.example/"]],
+      before: (f) => seedWorkspace(f, "A", ["https://a.example/"]),
+    });
+    const w = h.fake.windowIds()[0] as number;
+    // A tab event lands while the erase runs: its dirty marker is in storage when init reads it,
+    // so init flushes that window (formerly through window lanes the erase itself held).
+    h.fake.failNext("storage.set", {
+      when: (items) => {
+        if (items && typeof items === "object" && Keys.settings in items) {
+          h.fake.local.set(Keys.dirty(w), 1);
+        }
+        return false;
+      },
+    });
+    const done = h.rpc("data.eraseAll", {});
+    const timeout = new Promise((r) => setTimeout(() => r("timeout"), 2000));
+    expect(await Promise.race([done, timeout])).toMatchObject({ ok: true });
+    h.fake.clearFailures();
+    expect(h.svc.initReport?.flushed).toEqual([w]);
+    // the lanes are free again
+    await h.ok("workspace.create", { name: "After", color: "blue" });
+  });
+
+  it("a failed erase re-init leaves the worker degraded; the next command retries init (C4)", async () => {
+    const h = await setup({ before: (f) => seedWorkspace(f, "A", []) });
+    h.fake.failNext("storage.set", {
+      when: (items) =>
+        !!items && typeof items === "object" && Keys.migration(1) in (items as object),
+    });
+    expect(await h.rpc("data.eraseAll", {})).toMatchObject({ ok: false });
+    expect(h.svc.barrier.isDegraded).toBe(true);
+    expect(h.fake.local.has(Keys.meta)).toBe(false);
+    // the next command re-attempts init (normal retry path), then runs
+    await h.ok("workspace.create", { name: "After", color: "blue" });
+    expect(h.svc.barrier.isDegraded).toBe(false);
+    expect(stored<Meta>(h.fake, Keys.meta)?.schemaVersion).toBe(1);
+    expect(await h.svc.ctx.ports.alarms.getAll()).toContain("flush-dirty");
+  });
+
+  it("record writes carry installedAt: an edit from before an erase is refused (C2)", async () => {
+    const h = await setup();
+    const at = stored<Meta>(h.fake, Keys.meta)?.installedAt as number;
+    await h.ok("note.set", { scope: "global", content: "kept", expectedRev: 0, installedAt: at });
+    h.fake.clock += 1000;
+    await h.ok("data.eraseAll", {});
+    expect(h.fake.local.has(Keys.notes("global"))).toBe(false);
+    // a save queued before the erase (old installedAt, expectedRev 0 of a new note) arrives late
+    for (const [type, payload] of [
+      ["note.set", { scope: "global", content: "old", expectedRev: 0, installedAt: at }],
+      ["todo.set", { scope: "global", items: [todo("t")], expectedRev: 0, installedAt: at }],
+      ["quicklink.set", { items: [], expectedRev: 1, installedAt: at }],
+    ] as const) {
+      expect(await h.rpc(type, payload as never)).toMatchObject({ ok: false, code: "conflict" });
+    }
+    expect(h.fake.local.has(Keys.notes("global"))).toBe(false);
+    expect(h.fake.local.has(Keys.todos("global"))).toBe(false);
+    const fresh = stored<Meta>(h.fake, Keys.meta)?.installedAt as number;
+    await h.ok("note.set", { scope: "global", content: "new", expectedRev: 0, installedAt: fresh });
+  });
+
+  it("a note save is serialised with delete + purge of its workspace (C3)", async () => {
+    const h = await setup({ before: (f) => seedWorkspace(f, "A", []) });
+    expect(recordLanes(Keys.notes("A"), "A")).toContain("key:ws:meta");
+    expect(recordLanes(Keys.notes("global"), "global")).toEqual([`key:${Keys.notes("global")}`]);
+    const results = await Promise.all([
+      h.rpc("workspace.delete", { id: "A" }),
+      h.rpc("trash.purge", {}),
+      h.rpc("note.set", { scope: "A", content: "late" }),
+    ]);
+    expect(results[2]).toMatchObject({ ok: false, code: "not_found" });
+    expect(h.fake.local.has(Keys.notes("A"))).toBe(false);
+  });
+
+  it("delete-all: a failed record removal keeps the index; the retry finishes without duplicates (C5)", async () => {
+    const h = await setup({ before: (f) => seedWorkspace(f, "A", ["https://a.example/"]) });
+    h.fake.failNext("storage.remove", {
+      when: (keys) => Array.isArray(keys) && keys.includes(Keys.wsMeta("A")),
+    });
+    expect(await h.rpc("workspace.deleteAll", {})).toMatchObject({ ok: false });
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).toContain("A");
+    expect(h.fake.local.has(Keys.wsMeta("A"))).toBe(true);
+    await h.ok("workspace.deleteAll", {});
+    expect(stored<string[]>(h.fake, Keys.wsIndex)).toEqual([]);
+    expect(h.fake.local.has(Keys.wsMeta("A"))).toBe(false);
+    const copies = (stored<Trash>(h.fake, Keys.trash)?.items ?? []).filter(
+      (i) => i.kind === "workspace" && i.meta.id === "A",
+    );
+    expect(copies).toHaveLength(1);
+  });
+
+  it("delete-all snapshots open windows first: the trash copy has a tab opened just before (C8)", async () => {
+    const h = await setup({
+      windows: [["https://a.example/"]],
+      before: (f) => seedWorkspace(f, "A", ["https://a.example/"]),
+    });
+    const w = h.fake.windowIds()[0] as number;
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.activeWorkspaceId).toBe("A");
+    h.fake.openTab(w, "https://fresh.example/");
+    await h.ok("workspace.deleteAll", {});
+    const copy = (stored<Trash>(h.fake, Keys.trash)?.items ?? []).find(
+      (i) => i.kind === "workspace" && i.meta.id === "A",
+    );
+    expect(copy?.kind === "workspace" && copy.tabs.tabs.map((t) => t.url)).toContain(
+      "https://fresh.example/",
+    );
+  });
+
+  it("purge: scoped records a failed sweep left are removed by a retry (C7)", async () => {
+    const h = await setup({
+      before: (f) => {
+        seedWorkspace(f, "A", []);
+        f.local.set(Keys.notes("A"), { content: "n", updatedAt: 1, rev: 1 });
+      },
+    });
+    await h.ok("workspace.delete", { id: "A" });
+    h.fake.failNext("storage.remove", {
+      when: (keys) => Array.isArray(keys) && keys.includes(Keys.notes("A")),
+    });
+    expect(await h.rpc("trash.purge", {})).toMatchObject({ ok: false });
+    expect(stored<Trash>(h.fake, Keys.trash)?.items).toEqual([]);
+    expect(h.fake.local.has(Keys.notes("A"))).toBe(true);
+    // Empty trash again (the trash is already empty) and the hourly purge both sweep
+    expect(await h.ok("trash.purge", {})).toBe(0);
+    expect(h.fake.local.has(Keys.notes("A"))).toBe(false);
+    h.fake.local.set(Keys.todos("A"), { items: [], rev: 1 });
+    await h.svc.onAlarm("trash-purge");
+    expect(h.fake.local.has(Keys.todos("A"))).toBe(false);
+  });
+
+  it("purge keeps the notes of a workspace whose meta was quarantined", async () => {
+    const h = await setup({
+      before: (f) => {
+        f.local.set(Keys.notes("Q"), { content: "n", updatedAt: 1, rev: 1 });
+        f.local.set(BgKeys.corrupt(Keys.wsMeta("Q")), {
+          key: Keys.wsMeta("Q"),
+          raw: { bad: true },
+          error: "e",
+          at: 1,
+        });
+      },
+    });
+    await h.ok("trash.purge", {});
+    expect(h.fake.local.has(Keys.notes("Q"))).toBe(true);
+  });
+
+  it("eraseAll leaves storage.sync alone", async () => {
+    const h = await setup();
+    h.fake.sync.set("settings", { theme: "dark" });
+    await h.ok("data.eraseAll", {});
+    expect(h.fake.sync.get("settings")).toEqual({ theme: "dark" });
+  });
+
+  it("eraseAll waits for last-known writes and leaves no lk copy of a closed window", async () => {
+    const h = await setup({ windows: [["https://a.example/"]] });
+    const w = h.fake.windowIds()[0] as number;
+    h.fake.openTab(w, "https://b.example/");
+    await h.ok("data.eraseAll", {});
+    await settle();
+    const lk = Object.keys(await h.svc.ctx.ports.session.getAll()).filter((k) =>
+      k.startsWith("lk:"),
+    );
+    // only the live window's re-seeded copy, holding what is open now
+    expect(lk).toEqual([BgKeys.lk(w)]);
   });
 });

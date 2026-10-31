@@ -140,7 +140,7 @@ describe("BackupBanner", () => {
     ).toBe(false);
   });
 
-  it("is hidden while the reminder is turned off, even with a stale record (C-B6)", async () => {
+  it("is hidden while the reminder is turned off, even with a stale record", async () => {
     stubStorage({
       "backup:reminder": { dueSince: 1 },
       settings: { rev: 3, backupReminderDays: 0 },

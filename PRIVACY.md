@@ -5,15 +5,14 @@ Last updated: 2026-10-31
 Tabitat is a browser extension that keeps your workspaces, tabs, notes and todos on your own
 device. It has no accounts and no server of its own, and it does not collect, transmit or sell
 data. This page says what is stored, where, what can leave the device, why each permission is
-requested, and how to delete everything. The same text applies to both builds ("Tabitat" and
-"Tabitat New Tab").
+requested, and how to delete everything.
 
 ## What Tabitat stores
 
 | Data | Notes |
 |---|---|
 | Workspaces | Names, colors, order |
-| Tabs of each workspace | URL, title, pinned state, position, tab group, favicon address |
+| Tabs of each workspace | URL, title, position, tab group, favicon address |
 | Saved links | URL, title, per workspace |
 | Quick links | URL, title |
 | Todos and notes | Text you type, global or per workspace |
@@ -105,9 +104,26 @@ windows and never records them.
   set "Snapshots to keep" to 3 (the minimum) and press "Take a snapshot now" three times (Options,
   Sessions). Recently closed entries roll off as newer tabs close. Removing the extension deletes
   both.
+- **Notes and todos of a deleted workspace:** they are removed when the workspace leaves the trash
+  (purge after 30 days, "Delete forever", or "Empty trash").
 - **Notes, todos, quick links:** delete them in the dashboard or side panel.
 - **Wallpaper image:** Customize, "Remove image" on the dashboard.
 - **Quarantined records:** the recovery page, Delete.
+- **All workspaces:** Options, Data, "Delete all workspaces" moves every workspace (including
+  Unsorted ones) to the trash; empty the trash to delete them for good (their notes and todos are
+  removed at that point). Quick links and global notes and todos are not affected.
+- **Everything Tabitat stores on this device:** Options, Data, "Erase all data" removes workspaces,
+  the trash, snapshots, recently closed tabs, notes, todos, quick links, timer and reminder state,
+  the wallpaper image (IndexedDB) and settings (reset to defaults) and cannot be undone. Edits
+  still waiting to be saved on open Tabitat pages are dropped, not saved afterwards. Settings
+  in sync storage are not removed by it; turn sync off first or clear them in your browser's
+  sync settings. It does not touch what already left Tabitat: backup files you exported and
+  bookmark folders it wrote under Other bookmarks stay (delete them yourself), and the optional
+  bookmarks permission stays granted (Options, Data, "Remove bookmarks permission"). Windows that
+  are still open keep their tabs and start new Unsorted workspaces right away.
+- **Unsorted workspaces after a restart:** an Unsorted workspace whose window was not restored
+  when the browser started goes to the trash ten minutes later (restorable for 30 days, then
+  purged with its notes and todos).
 - **Settings:** Options, Data, "Reset all settings" restores defaults. It does not delete
   workspaces or other saved data.
 - **Backups you exported** are ordinary files; delete them yourself.

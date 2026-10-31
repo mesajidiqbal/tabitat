@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Todo } from "@/core/model/types";
 import { setTransport } from "@/messaging/client";
 import type { RpcRequest } from "@/messaging/commands";
-import { records } from "./records";
+import { applyRecordChange, records } from "./records";
 import { Todos } from "./Todos";
 import { resetSyncedRecords } from "./useSyncedRecord";
 
@@ -32,6 +32,7 @@ afterEach(() => {
   setTransport(null);
   vi.unstubAllGlobals();
   records.todos.value = {};
+  records.installedAt.value = undefined;
 });
 
 const addInput = () => screen.getByRole("textbox", { name: "Add a task" });
@@ -48,7 +49,7 @@ describe("Todos (DOM)", () => {
     add("Buy milk");
     add("Call Bob");
     expect(rowTexts()).toEqual(["Buy milk", "Call Bob"]);
-    // The box is cleared once the worker has acknowledged the add (C-B2).
+    // The box is cleared once the worker has acknowledged the add.
     await waitFor(() => expect((addInput() as HTMLInputElement).value).toBe(""));
     expect(sets).toHaveLength(1);
     expect(sets[0]).toMatchObject({ scope: "global", expectedRev: 0 });
@@ -78,6 +79,25 @@ describe("Todos (DOM)", () => {
     expect(sets[1]?.items[0]).toMatchObject({ text: "Buy milk", done: true });
     expect(typeof sets[1]?.items[0]?.doneAt).toBe("number");
     expect(screen.getByRole("button", { name: "Clear done" })).toBeTruthy();
+  });
+
+  it("an erase drops queued edits and the acknowledged list; writes carry installedAt (C2)", async () => {
+    records.installedAt.value = 100;
+    render(<Todos />);
+    add("Secret");
+    await waitFor(() => expect(sets).toHaveLength(1));
+    expect(sets[0]).toMatchObject({ installedAt: 100 });
+    // the acknowledged list shows ahead of the store; a toggle is queued (coalescing delay)
+    fireEvent.click(screen.getByRole("checkbox", { name: "Done: Secret" }));
+    applyRecordChange("todos:global", undefined);
+    applyRecordChange("meta", { schemaVersion: 1, installedAt: 200, flavor: "default" });
+    await new Promise((r) => setTimeout(r, 900));
+    expect(sets).toHaveLength(1);
+    await waitFor(() => expect(screen.queryAllByRole("listitem")).toHaveLength(0));
+    add("After");
+    await waitFor(() => expect(sets).toHaveLength(2));
+    expect(sets[1]).toMatchObject({ expectedRev: 0, installedAt: 200 });
+    expect(sets[1]?.items.map((x) => x.text)).toEqual(["After"]);
   });
 
   it("Alt+ArrowDown moves the focused todo down and keeps focus on it", async () => {
@@ -112,7 +132,7 @@ describe("Todos (DOM)", () => {
     ]);
   });
 
-  it("a failed write keeps the edit and the typed text; Retry writes it (C-B2)", async () => {
+  it("a failed write keeps the edit and the typed text; Retry writes it", async () => {
     failWith = "internal";
     render(<Todos />);
     add("Buy milk");
@@ -132,7 +152,7 @@ describe("Todos (DOM)", () => {
     await waitFor(() => expect((addInput() as HTMLInputElement).value).toBe(""));
   });
 
-  it("a failed edit and its error survive an unmount; the remounted list retries it (C5.3)", async () => {
+  it("a failed edit and its error survive an unmount; the remounted list retries it", async () => {
     failWith = "internal";
     const first = render(<Todos />);
     add("Buy milk");
@@ -156,7 +176,7 @@ describe("Todos (DOM)", () => {
     expect(rowTexts()).toEqual(["Buy milk"]);
   });
 
-  it("deleting the last todo moves focus to the add box (C2.3)", async () => {
+  it("deleting the last todo moves focus to the add box", async () => {
     records.todos.value = {
       global: { rev: 1, items: [{ id: "t0", text: "only", done: false, order: 0, createdAt: 1 }] },
     };

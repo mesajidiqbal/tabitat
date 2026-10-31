@@ -21,7 +21,7 @@ import type {
   WorkspaceMeta,
   WorkspaceTabs,
 } from "../core/model/types";
-import { Keys } from "../core/model/types";
+import { isTentative, Keys } from "../core/model/types";
 import { snapshotWindow, snapshotWindowDetailed } from "../core/ops/snapshot";
 import {
   BLANK_SAVED_TAB_ID,
@@ -61,6 +61,8 @@ export interface EngineDeps {
   takeGeneration?(): Promise<unknown>;
   refreshBadge?(windowId: number): Promise<void>;
   markDirty?(windowId: number): void;
+  /** Un-laned snapshot of a window into its workspace (TabTracker.snapshotNow; global lane). */
+  snapshotNow?(windowId: number): Promise<unknown>;
   hooks?: EngineHooks;
   /** Delay before automatically retrying a failed op (null: never; tests). */
   retryDelayMs?: number | null;
@@ -196,7 +198,7 @@ export class WorkspaceEngine {
   }
 
   /**
-   * tabs.onRemoved for a tab this switch closed (review S): a navigation can land between the
+   * tabs.onRemoved for a tab this switch closed: a navigation can land between the
    * close-time revalidation and the removal. If the tab's last-known content differs from the
    * SavedTab written for it, that entry is updated (same id). Runs after the switch (window
    * lane), and only while the workspace is not open anywhere (else auto-save owns it).
@@ -467,7 +469,11 @@ export class WorkspaceEngine {
     if (delay === null || this.retryTimer) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
-      void this.resumePending();
+      // resumePending catches per-op failures; listing the ops can still reject (storage).
+      void this.resumePending().catch((e) => {
+        this.mayHavePendingOps = true;
+        this.ctx.log.error("[tabitat] resumePending (retry)", e);
+      });
     }, delay);
   }
 
@@ -661,7 +667,7 @@ export class WorkspaceEngine {
     }
   }
 
-  /** Activates the saved active tab (never waits for it to load: spike finding 4). */
+  /** Activates the saved active tab (never waits for it to load). */
   private async stageActivating(op: SwitchOp): Promise<void> {
     const created = op.createdTabIds;
     const firstIncoming = op.incoming
@@ -681,7 +687,7 @@ export class WorkspaceEngine {
     // A user-initiated switch ends a provisional (reconciled) association: fresh record, and the
     // workspace's pre-reconciliation copy (ws:prev) is released.
     const prevState = await this.ctx.repo.getWindowState(op.windowId);
-    if (prevState?.provisional && prevState.activeWorkspaceId !== null) {
+    if (isTentative(prevState) && prevState?.activeWorkspaceId) {
       await this.ctx.repo.remove(Keys.wsPrev(prevState.activeWorkspaceId));
     }
     await this.ctx.repo.setMany({
@@ -693,8 +699,8 @@ export class WorkspaceEngine {
   }
 
   /**
-   * Removes the outgoing tabs one id at a time (spike S7). Pinned/retained tabs are never listed.
-   * Each tab is revalidated right before its removal (review bug 1): a tab that is gone, now
+   * Removes the outgoing tabs one id at a time (measured on Chrome). Pinned/retained tabs are never listed.
+   * Each tab is revalidated right before its removal: a tab that is gone, now
    * pinned, moved to another window, or now unrestorable is retained (left open); a tab whose
    * content differs from its saved entry is written to `ws:tabs:<from>` first (same SavedTab id).
    */
@@ -789,7 +795,7 @@ export class WorkspaceEngine {
   }
 
   /**
-   * After a resumed op (review R): closes only duplicates with durable provenance — a placeholder
+   * After a resumed op: closes only duplicates with durable provenance — a placeholder
    * of `to` whose `s` hint names a saved tab that this op recorded as created in ANOTHER live
    * tab. A directly created tab (chrome://, our pages) has no such provenance: a suspected
    * duplicate (an unrecorded tab with the same URL) is left open and reported. Outgoing and
@@ -1023,6 +1029,74 @@ export class WorkspaceEngine {
     await repo.remove([Keys.wsMeta(id), Keys.wsTabs(id), Keys.wsPrev(id)]);
     for (const w of affected) this.deps.markDirty?.(w);
     return { trashId };
+  }
+
+  /** True while any window has a running switch or is being built (open/restore). */
+  isAnyBusy(): boolean {
+    return this.running.size > 0 || this.locked.size > 0;
+  }
+
+  /**
+   * Moves every workspace to the trash (one item each, like `deleteWorkspace`), clears the index
+   * and detaches every window from its workspace. `busy` while any switch runs or is pending.
+   * The caller holds the global lane. Open windows are snapshotted first, so the trash copies
+   * hold their current tabs (not the state of the last debounced save). Order: trash copies and
+   * detached windows, then the records, then the index: a failure or a worker stop in between
+   * leaves the index naming what is left, and a retry finds it. Notes and todos are scoped
+   * records and stay while the trash copies exist (a restore reattaches them); a purge removes
+   * them (removeOrphanScopedRecords in handlers.ts).
+   */
+  async deleteAllWorkspaces(): Promise<{ workspaces: number }> {
+    const { repo, ports } = this.ctx;
+    if (this.isAnyBusy() || (await repo.listOps()).length > 0) {
+      throw new RpcError("busy", "a workspace switch is pending; try again when it finishes");
+    }
+    if (this.deps.snapshotNow) {
+      for (const [windowId, st] of await repo.listWindowStates()) {
+        if (st.activeWorkspaceId === null) continue;
+        await this.deps
+          .snapshotNow(windowId)
+          .catch((e) => this.ctx.log.warn("[tabitat] snapshot before delete-all", windowId, e));
+      }
+    }
+    const all = await repo.listWorkspaces();
+    const trash = await repo.getTrash();
+    const now = ports.now();
+    // A retry after a failed removal finds the same records again: a workspace whose identical
+    // copy (same revisions) is already in the trash is not copied twice.
+    const copyKey = (m: WorkspaceMeta, t: WorkspaceTabs) =>
+      `${m.id}|${m.rev}|${t.rev}|${t.updatedAt}`;
+    const copied = new Set(
+      trash.items.flatMap((i) => (i.kind === "workspace" ? [copyKey(i.meta, i.tabs)] : [])),
+    );
+    for (const ws of all) {
+      if (copied.has(copyKey(ws.meta, ws.tabs))) continue;
+      trash.items.push({
+        id: ports.newId(),
+        kind: "workspace",
+        deletedAt: now,
+        meta: ws.meta,
+        tabs: ws.tabs,
+      });
+    }
+    const writes: Record<string, unknown> = { [Keys.trash]: trash };
+    const affected: number[] = [];
+    for (const [windowId, st] of await repo.listWindowStates()) {
+      if (st.activeWorkspaceId === null) continue;
+      writes[Keys.window(windowId)] = { activeWorkspaceId: null, sessionEpoch: st.sessionEpoch };
+      affected.push(windowId);
+    }
+    await repo.setMany(writes);
+    await repo.remove(
+      all.flatMap((ws) => [
+        Keys.wsMeta(ws.meta.id),
+        Keys.wsTabs(ws.meta.id),
+        Keys.wsPrev(ws.meta.id),
+      ]),
+    );
+    await repo.setMany({ [Keys.wsIndex]: [] });
+    for (const w of affected) this.deps.markDirty?.(w);
+    return { workspaces: all.length };
   }
 
   /** Switches to the next/previous named workspace not open in another window. */

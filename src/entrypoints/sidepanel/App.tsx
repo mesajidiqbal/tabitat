@@ -1,6 +1,6 @@
 /**
  * Side panel: same read model and sections as the popup (workspaces as rows), full height,
- * sticky headers; plus collapsible Todos / Notes / Pomodoro sections (Phase 4). The dashboard is
+ * sticky headers; plus collapsible Todos / Notes / Pomodoro sections. The dashboard is
  * one click away in the header; the recovery banner sits below the scroll area.
  */
 import { ErrorBanner } from "@/ui/components/ErrorBanner";

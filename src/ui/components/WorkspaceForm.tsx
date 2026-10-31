@@ -3,24 +3,37 @@ import { useId, useState } from "preact/hooks";
 import type { Color } from "@/core/model/types";
 import { t } from "@/i18n";
 import { send } from "@/messaging/client";
-import { errorText } from "../actions";
-import { store } from "../store";
+import { errorText, switchTo } from "../actions";
+import { activeMeta, store } from "../store";
 import { COLORS } from "../theme";
 import { ColorSwatches } from "./ColorSwatches";
 import c from "./controls.module.css";
 import s from "./forms.module.css";
+import { showToast } from "./Toast";
 
 function nextColor(): Color {
   const used = new Set(Object.values(store.metas.peek()).map((m) => m.color));
   return COLORS.find((x) => x !== "grey" && !used.has(x)) ?? "blue";
 }
 
-export function WorkspaceForm({ onClose }: { onClose: () => void }) {
+export function WorkspaceForm({
+  onClose,
+  switchToNew = false,
+}: {
+  onClose: () => void;
+  /**
+   * An empty workspace lands its window in it (popup, side panel: they sit beside the window's
+   * tabs). Not on the dashboard: it is a tab of the window, and the switch would close it.
+   */
+  switchToNew?: boolean;
+}) {
   const groupName = useId();
   const [name, setName] = useState("");
   const [color, setColor] = useState<Color>(nextColor);
   const [fromWindow, setFromWindow] = useState(false);
   const canFromWindow = store.windowId.value !== null;
+  // On a named workspace the tabs are copied (it keeps them); on Unsorted that one is adopted.
+  const copies = activeMeta.value?.kind === "named";
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -32,12 +45,17 @@ export function WorkspaceForm({ onClose }: { onClose: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      await send("workspace.create", {
+      const created = await send("workspace.create", {
         name: trimmed,
         color,
         ...(fromWindow && w !== null ? { fromWindowId: w } : {}),
       });
       onClose();
+      // Empty workspace from the popup / side panel: land in it.
+      if (switchToNew && !fromWindow && w !== null) {
+        await switchTo(created.id);
+        showToast({ message: t("workspaceCreated") });
+      }
     } catch (err) {
       setError(errorText(err));
       setSaving(false);
@@ -95,9 +113,11 @@ export function WorkspaceForm({ onClose }: { onClose: () => void }) {
               onChange={() => setFromWindow(true)}
             />
             <span>
-              <span id={`${groupName}-window-l`}>{t("saveWindowTabs")}</span>
+              <span id={`${groupName}-window-l`}>
+                {copies ? t("copyWindowTabs") : t("saveWindowTabs")}
+              </span>
               <small id={`${groupName}-window`} class={s.hint}>
-                {t("saveWindowTabsHint")}
+                {copies ? t("copyWindowTabsHint") : t("saveWindowTabsHint")}
               </small>
             </span>
           </label>

@@ -43,7 +43,7 @@ export interface EventsPort {
   onTabActivated(cb: (info: { tabId: number; windowId: number }) => void): Unsubscribe;
   onTabAttached(cb: (tabId: number, info: { newWindowId: number }) => void): Unsubscribe;
   onTabDetached(cb: (tabId: number, info: { oldWindowId: number }) => void): Unsubscribe;
-  /** `tabs.discard` (and prerendering) replace a tab id: the old id is gone for good (spike S11). */
+  /** `tabs.discard` (and prerendering) replace a tab id: the old id is gone for good (measured on Chrome). */
   onTabReplaced(cb: (addedTabId: number, removedTabId: number) => void): Unsubscribe;
   /** Group created/updated/moved/removed. */
   onGroupUpdated(cb: (group: LiveGroup & { windowId: number }) => void): Unsubscribe;
@@ -62,7 +62,7 @@ export interface ShellPort {
    * after an await). Returns false when the API is unavailable.
    */
   openPopup(): boolean;
-  /** Opens the side panel. Same synchronous-gesture rule as openPopup (spike S10). */
+  /** Opens the side panel. Same synchronous-gesture rule as openPopup (measured on Chrome). */
   openSidePanel(windowId: number): boolean;
   /**
    * Closes the side panel of `windowId` when its page is connected (asks the page to close

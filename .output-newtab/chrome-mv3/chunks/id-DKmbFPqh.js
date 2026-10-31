@@ -1,0 +1,1 @@
+function e(){return crypto.randomUUID()}var t=/^[A-Za-z0-9_-]{1,64}$/,n=new Set([`__proto__`]);function r(e){return typeof e==`string`&&t.test(e)&&!n.has(e)}function i(e){let t=new Set;for(let{id:n}of e){if(t.has(n))return!1;t.add(n)}return!0}export{r as n,e as r,i as t};

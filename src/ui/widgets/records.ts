@@ -1,9 +1,10 @@
 /**
  * Widget records of the read model: todo lists and notes by scope, and the pomodoro state. Only
  * the widgets (dashboard, side panel sections) import this module, so the popup never loads it
- * (review C-S1, popup budget). It follows storage.local like store.ts does: one listener (set up
+ *. It follows storage.local like store.ts does: one listener (set up
  * when the module is first loaded in an extension page), one initial read, changes that arrive
- * during that read applied after it (newer wins). Never writes storage.
+ * during that read applied after it (newer wins). Never writes storage. It also follows
+ * `meta.installedAt`: when that changes ("Erase all data"), pending edits of this page are dropped.
  */
 import { batch, effect, type Signal, signal } from "@preact/signals";
 import {
@@ -18,6 +19,8 @@ import {
 } from "@/core/model/types";
 import { isPlainObject, sanitizeRev } from "../sanitize";
 import { activeWorkspaceId } from "../store";
+import { resetNoteDrafts } from "./noteDrafts";
+import { dropSyncedRecords } from "./useSyncedRecord";
 
 type Obj = Record<string, unknown>;
 const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -79,6 +82,41 @@ export const records = {
   pomodoro: signal<PomodoroState | null>(null),
   /** The pomodoro key has been read. */
   pomodoroLoaded: signal(false),
+  /**
+   * `meta.installedAt` of the data this page shows (undefined until read). Record writes carry
+   * it, so the worker rejects an edit made before "Erase all data" (commands.ts).
+   */
+  installedAt: signal<number | undefined>(undefined),
+  /**
+   * Incremented when `meta.installedAt` changed under this page ("Erase all data" ran, here or
+   * on another page): editors forget their acknowledged copies and pending saves.
+   */
+  erasedGen: signal(0),
+};
+
+/**
+ * The data was erased: unsaved note drafts (also their sessionStorage copies) and queued todo /
+ * quick link edits are dropped, so nothing typed before the erase is written after it.
+ */
+function onErased(): void {
+  resetNoteDrafts();
+  dropSyncedRecords();
+  records.erasedGen.value++;
+}
+
+/** `meta`: tracks installedAt; a change from a known value means the data was erased. */
+function applyMeta(raw: unknown): void {
+  // Removed (the erase wipes every key first): the fresh meta follows.
+  if (!isPlainObject(raw) || !isNum(raw.installedAt)) return;
+  const prev = records.installedAt.peek();
+  records.installedAt.value = raw.installedAt;
+  if (prev !== undefined && prev !== raw.installedAt) onErased();
+}
+
+/** `{ installedAt }` for a record write, when known. */
+export const installedAtField = (): { installedAt?: number } => {
+  const at = records.installedAt.peek();
+  return at === undefined ? {} : { installedAt: at };
 };
 
 const setKey = <T>(sig: Signal<Record<string, T>>, k: string, v: T) => {
@@ -94,7 +132,7 @@ export function applyRecordChange(key: string, raw: unknown): void {
   else if (key === Keys.pomodoro) {
     records.pomodoro.value = sanitizePomodoro(raw);
     records.pomodoroLoaded.value = true;
-  }
+  } else if (key === Keys.meta) applyMeta(raw);
 }
 
 const scopeLoads = new Map<Scope, Promise<void>>();
@@ -137,7 +175,7 @@ export function initRecords(): void {
         for (const [k, v] of list) applyRecordChange(k, v);
       });
   });
-  const keys = [Keys.pomodoro, Keys.todos("global"), Keys.notes("global")];
+  const keys = [Keys.meta, Keys.pomodoro, Keys.todos("global"), Keys.notes("global")];
   void chrome.storage.local
     .get(keys)
     .catch(() => ({}) as Record<string, unknown>)

@@ -1,5 +1,5 @@
 /**
- * Customize panel (docs/PHASE4.md §4): top-row toggles (Clock, Search: fixed places), card
+ * Customize panel: top-row toggles (Clock, Search: fixed places), card
  * toggles with ▲▼ reorder, theme, wallpaper. A
  * non-modal dialog at the right; Esc or ✕ closes it and focus returns to the ⚙ button.
  */

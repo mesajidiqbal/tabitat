@@ -12,6 +12,7 @@ import {
 } from "./wallpaper";
 import {
   type BlobStore,
+  deleteDatabase,
   findImage,
   IMAGE_KEY,
   removeImage,
@@ -60,6 +61,15 @@ describe("wallpaper setting values", () => {
     expect(wallpaperBackground({ kind: "color", value: "#12ab34" }, true)).toBe("#12ab34");
     expect(isAutoWallpaper(auto)).toBe(true);
     expect(isAutoWallpaper({ kind: "gradient", value: "mist" })).toBe(false);
+  });
+
+  it("isAutoWallpaper follows what renders: colour kind with auto / unknown values, never images", () => {
+    // Rendered as the auto gradient, so no scrim either.
+    expect(wallpaperBackground({ kind: "color", value: "auto" }, true)).toBe(GRADIENTS.graphite);
+    expect(isAutoWallpaper({ kind: "color", value: "auto" })).toBe(true);
+    expect(isAutoWallpaper({ kind: "gradient", value: "gone" })).toBe(true);
+    expect(isAutoWallpaper({ kind: "color", value: "#12ab34" })).toBe(false);
+    expect(isAutoWallpaper({ kind: "image", value: "auto" })).toBe(false);
   });
 
   it("effectiveDark: an explicit theme wins; system follows prefers-color-scheme", () => {
@@ -179,5 +189,19 @@ describe("removeImage (settings first, then the blob)", () => {
     const { store } = fakeStore({ [IMAGE_KEY]: blob("legacy") });
     expect(await (await findImage("idb:wallpaper", store))?.text()).toBe("legacy");
     expect(await findImage("idb:wallpaper", fakeStore().store)).toBeNull();
+  });
+});
+
+describe("deleteDatabase (Options › Erase all data)", () => {
+  it("resolves when the deletion completes, rejects when it stays blocked", async () => {
+    await expect(deleteDatabase(50, async () => {})).resolves.toBeUndefined();
+    await expect(deleteDatabase(10, () => new Promise<void>(() => {}))).rejects.toThrow(
+      "still open",
+    );
+    await expect(
+      deleteDatabase(50, async () => {
+        throw new Error("denied");
+      }),
+    ).rejects.toThrow("denied");
   });
 });

@@ -7,11 +7,5 @@ coverage/
 .DS_Store
 .env
 .env.*
-docs/reviews/*.stderr.log
 test-results/
 playwright-report/
-.output-newtab/
-docs/reviews/*-bundle.txt
-docs/reviews/*.diff
-docs/reviews/*-prompt.txt
-.claude/

@@ -172,6 +172,7 @@ export const WindowStateSchema = v.object({
   activeWorkspaceId: v.nullable(Id),
   sessionEpoch: v.string(),
   provisional: v.optional(v.boolean()),
+  verifying: v.optional(v.boolean()),
   provisionalAt: v.optional(Timestamp),
 });
 

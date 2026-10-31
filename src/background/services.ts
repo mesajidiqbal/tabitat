@@ -5,7 +5,7 @@
  * `fake.killWorker()` to simulate a worker restart.
  */
 import type { Flavor } from "../core/model/types";
-import { Keys } from "../core/model/types";
+import { Keys, PROVISIONAL_MS } from "../core/model/types";
 import type { BgPorts, Unsubscribe } from "../platform/events";
 import { BackupService } from "./backup";
 import { evaluateBackupReminder } from "./backup-reminder";
@@ -13,7 +13,7 @@ import { Badge } from "./badge";
 import { CommandRouter } from "./command-router";
 import { Shortcuts } from "./commands";
 import { BgContext } from "./context";
-import { purgeExpiredTrash, registerHandlers } from "./handlers";
+import { purgeExpiredTrash, registerHandlers, TRASH_PURGE_LANES } from "./handlers";
 import { BgKeys } from "./keys";
 import { Lane, LaneQueue } from "./lanes";
 import { POMODORO_ALARM, PomodoroService } from "./pomodoro";
@@ -57,6 +57,13 @@ export interface Services {
   ready(): Promise<ReadyState>;
   /** Like ready(), but first re-attempts a failed init (messages, alarms, startup). */
   readyOrRetry(): Promise<ReadyState>;
+  /**
+   * Re-runs the init steps over the current storage (after `data.eraseAll`): epoch, migrations,
+   * reconciliation of live windows, alarms. Caller holds the global lane (init then takes no
+   * lanes). It is an attempt of the init barrier: `ready()` waits for it, and a failure leaves
+   * the worker degraded, so the next message / alarm retries init. Rejects when it fails.
+   */
+  reinit(): Promise<void>;
   /** Registers listeners (synchronously). */
   start(): void;
   /** Runs the init barrier (again, if the last attempt failed). Rejects when it fails. */
@@ -92,6 +99,7 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
     takeGeneration: () => sessionGuard?.take() ?? Promise.resolve(null),
     refreshBadge: (w) => badge.refreshWindow(w),
     markDirty: (w) => tracker?.markDirty(w),
+    snapshotNow: (w) => tracker?.snapshotNow(w) ?? Promise.resolve(),
   };
   if (opts.hooks) engineDeps.hooks = opts.hooks;
   if (opts.retryDelayMs !== undefined) engineDeps.retryDelayMs = opts.retryDelayMs;
@@ -111,6 +119,11 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
       await sessionGuard?.take().catch((e) => log.warn("[tabitat] generation failed", e));
     },
     onActivated: (tabId, windowId) => badge.refreshTab(tabId, windowId).catch(() => {}),
+    // Late matches come in bursts (a delayed session restore): one storage-only generation per
+    // grace period, so they cannot push the pre-restart generation out of the ring.
+    takeStorageGeneration: () =>
+      sessionGuard?.takeFromStorage({ coalesceMs: PROVISIONAL_MS }) ?? Promise.resolve(null),
+    onLateMatch: () => sessionGuard?.recheckHint() ?? Promise.resolve(),
   };
   if (opts.debounceMs !== undefined) trackerDeps.debounceMs = opts.debounceMs;
   tracker = new TabTracker(ctx, trackerDeps);
@@ -223,6 +236,21 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
         });
       });
     },
+    reinit() {
+      const self = services as Services;
+      return barrier.rerun(async () => {
+        self.initReport = await runInit({
+          ctx,
+          engine,
+          tracker: trackerRef,
+          sessionGuard: guardRef,
+          backup,
+          settingsSync,
+          flavor: opts.flavor ?? "default",
+          holdsGlobalLane: true,
+        });
+      });
+    },
     async onAlarm(name) {
       if ((await readyOrRetry()).degraded) return;
       switch (name) {
@@ -233,18 +261,21 @@ export function createServices(ports: BgPorts, opts: ServiceOptions = {}): Servi
           return;
         case ALARMS.sessionGen:
           await lanes.run([Lane.sessions], () => guardRef.take());
+          // Post-grace housekeeping: end stale tentative matches, sweep unclaimed Unsorted.
+          await trackerRef.expireTentative();
+          await trackerRef.runUnsortedSweep();
           return;
         case ALARMS.suspendScan:
           await lanes.run(["suspender"], () => suspender.scan());
           return;
         case ALARMS.trashPurge:
-          await lanes.run([Lane.trash], () => purgeExpiredTrash(services as Services));
+          await lanes.run(TRASH_PURGE_LANES, () => purgeExpiredTrash(services as Services));
           return;
         case ALARMS.backupReminder:
           await lanes.run([Lane.key(BgKeys.backupReminder)], () => evaluateBackupReminder(ctx));
           return;
         case POMODORO_ALARM:
-          await lanes.run([Lane.key("pomodoro")], () => pomodoro.onAlarm());
+          await lanes.run([Lane.key(Keys.pomodoro)], () => pomodoro.onAlarm());
           return;
       }
     },

@@ -1,5 +1,5 @@
 /**
- * Welcome tour e2e (docs/PHASE5.md §1): opened by the worker on first install, four cards and
+ * Welcome tour e2e: opened by the worker on first install, four cards and
  * the live shortcuts table, Done stamps `meta.onboardedAt` (read back through the worker) and
  * leaves the page, painted < 300 ms.
  */
@@ -43,7 +43,7 @@ test("(o2) the tour shows four cards and the shortcuts table; painted < 300 ms",
   }
   await expect(page.locator("[data-card]")).toHaveCount(4);
   await expect(page.getByText(/scroll position/)).toBeVisible();
-  await expect(page.getByText(/Install only one of the two/)).toBeVisible();
+  await expect(page.getByText(/The dashboard is your new tab page/)).toBeVisible();
 
   const shortcuts = page.getByRole("region", { name: "Shortcuts" });
   await expect(shortcuts.getByRole("table")).toBeVisible();

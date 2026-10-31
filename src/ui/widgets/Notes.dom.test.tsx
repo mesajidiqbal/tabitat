@@ -5,7 +5,7 @@ import { setTransport } from "@/messaging/client";
 import type { RpcRequest } from "@/messaging/commands";
 import { Notes } from "./Notes";
 import { resetNoteDrafts } from "./noteDrafts";
-import { records } from "./records";
+import { applyRecordChange, records } from "./records";
 
 type NotePayload = { scope: string; content: string; expectedRev?: number };
 let calls: NotePayload[] = [];
@@ -33,8 +33,16 @@ afterEach(() => {
   setTransport(null);
   vi.unstubAllGlobals();
   records.notes.value = {};
+  records.installedAt.value = undefined;
   resetNoteDrafts();
 });
+
+/** What "Erase all data" looks like from a page: the records go, then a fresh meta arrives. */
+const erase = (installedAt: number) => {
+  applyRecordChange("notes:global", undefined);
+  applyRecordChange("meta", undefined);
+  applyRecordChange("meta", { schemaVersion: 1, installedAt, flavor: "default" });
+};
 
 const textarea = () => screen.getByRole("textbox", { name: "Notes" }) as HTMLTextAreaElement;
 const type = (text: string) => fireEvent.input(textarea(), { target: { value: text } });
@@ -56,6 +64,50 @@ describe("Notes (DOM)", () => {
     await new Promise((r) => setTimeout(r, 650));
     expect(calls).toHaveLength(1);
     expect(textarea().value).toBe("my draft, longer");
+  });
+
+  it("an erase drops a pending draft (also its sessionStorage copy) before it saves (C2)", async () => {
+    records.installedAt.value = 100;
+    accept = true;
+    render(<Notes />);
+    type("typed before the erase");
+    expect(sessionStorage.getItem("tabitat:noteDraft:global")).not.toBeNull();
+    erase(200);
+    await new Promise((r) => setTimeout(r, 650));
+    expect(calls).toHaveLength(0);
+    expect(textarea().value).toBe("");
+    expect(sessionStorage.getItem("tabitat:noteDraft:global")).toBeNull();
+    // typing after the erase saves under the new installedAt
+    type("new");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ content: "new", expectedRev: 0, installedAt: 200 });
+  });
+
+  it("an erase forgets the acknowledged note still shown ahead of the store (C2)", async () => {
+    records.installedAt.value = 100;
+    accept = true;
+    render(<Notes />);
+    type("saved");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ installedAt: 100 });
+    // the store has not caught up: our acknowledged copy (rev 4) is what shows
+    await waitFor(() => expect(textarea().value).toBe("saved"));
+    erase(200);
+    await waitFor(() => expect(textarea().value).toBe(""));
+  });
+
+  it("a draft restored from before an erase is dropped, not saved (C2)", async () => {
+    records.installedAt.value = 200;
+    sessionStorage.setItem(
+      "tabitat:noteDraft:global",
+      JSON.stringify({ content: "old data", baseRev: 0, conflict: false, installedAt: 100 }),
+    );
+    resetNoteDrafts(true);
+    accept = true;
+    render(<Notes />);
+    await new Promise((r) => setTimeout(r, 650));
+    expect(calls).toHaveLength(0);
+    expect(sessionStorage.getItem("tabitat:noteDraft:global")).toBeNull();
   });
 
   it("Keep mine overwrites with the draft against the current stored rev", async () => {
@@ -93,7 +145,7 @@ describe("Notes (DOM)", () => {
     expect(link.getAttribute("target")).toBe("_blank");
   });
 
-  it("a conflicted draft survives unmount: remounting shows it with the notice (C-B1)", async () => {
+  it("a conflicted draft survives unmount: remounting shows it with the notice", async () => {
     const first = render(<Notes />);
     type("my draft");
     await screen.findByRole("alert");

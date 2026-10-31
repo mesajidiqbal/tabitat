@@ -1,5 +1,5 @@
 /* Dashboard widget cards (also the side panel's compact sections). Tokens from theme.css. */
-/* Opaque surface on any wallpaper (UI review C2.2): predictable contrast, no blur paint cost. */
+/* Opaque surface on any wallpaper: predictable contrast, no blur paint cost. */
 .card {
   display: flex;
   flex-direction: column;
@@ -9,7 +9,7 @@
   background: var(--bg-elev);
   box-shadow: var(--shadow-card);
 }
-/* Per-widget reservations (C2.11): the dashboard skeletons below use the same heights, so a card
+/* Per-widget reservations: the dashboard skeletons below use the same heights, so a card
    replacing its skeleton does not shift the row. Quick links: one row of tiles. */
 .card[data-widget="quicklinks"],
 .skeleton[data-skeleton="quicklinks"],
@@ -48,7 +48,7 @@
   border-bottom: 0;
   padding: var(--sp-1) var(--sp-4);
 }
-/* Sentence case as written (C2.10): 13 px semibold, no tracking; accessible names unchanged. */
+/* Sentence case as written: 13 px semibold, no tracking; accessible names unchanged. */
 .title {
   margin-right: auto;
   color: var(--fg);
@@ -310,7 +310,7 @@
 }
 
 /* Quick links */
-/* Quick links (C2.12): bounded grid (scrolls past 300 px), two-line titles. */
+/* Quick links: bounded grid (scrolls past 300 px), two-line titles. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
@@ -389,7 +389,7 @@
 }
 
 /*
- * Workspaces (C2.7, C5.1): the body scrolls past 320 px (focus movement keeps the focused card
+ * Workspaces: the body scrolls past 320 px (focus movement keeps the focused card
  * in view); `.wsGrid` alone owns the card columns (the shared `.cards` rule that used to
  * override its minimum is gone).
  */

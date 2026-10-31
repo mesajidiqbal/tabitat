@@ -1,5 +1,5 @@
 /**
- * Phase 2 UI e2e (installed Chrome, built extension). The popup is opened as a tab with
+ * UI e2e (installed Chrome, built extension). The popup is opened as a tab with
  * `?window=<id>` so it can drive a second window (a switch closes the target window's tabs; a
  * real popup would target its own window). Seeding writes valid records straight into
  * storage.local from the worker, as the UI only reads storage.
@@ -120,7 +120,7 @@ test("(a) popup renders the workspace list from seeded storage; first paint", as
     `[ui-popup] first paint: FCP ${timing.fcp?.toFixed(1) ?? "n/a"} ms; app rendered with data ${timing.rendered?.toFixed(1)} ms; next frame after render ${timing.painted?.toFixed(1) ?? "n/a"} ms`,
   );
   expect(timing.rendered).not.toBeNull();
-  // UI-SPEC target is 100 ms (p95, CI gate from Phase 4); this only guards against regressions.
+  // UI-SPEC target is 100 ms (p95, CI gate); this only guards against regressions.
   expect(timing.rendered ?? Infinity).toBeLessThan(500);
   // The frame after render (the first paint with data), relative to navigation start.
   expect(timing.painted).not.toBeNull();

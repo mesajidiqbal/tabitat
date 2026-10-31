@@ -58,7 +58,7 @@
 .toolbar {
   padding: var(--sp-2) var(--sp-4);
 }
-/* Side panel workspace rows (C3.S2): bounded, scrolls on its own; the active row is kept in view. */
+/* Side panel workspace rows: bounded, scrolls on its own; the active row is kept in view. */
 .panelList {
   max-height: min(320px, 35vh);
   overflow-y: auto;
@@ -76,7 +76,7 @@
   min-height: 40px;
   padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3);
 }
-/* The workspace switcher takes the free width; its name ellipsizes inside it (C3.P1). */
+/* The workspace switcher takes the free width; its name ellipsizes inside it. */
 .headerMenu {
   display: flex;
   flex: 1;

@@ -3,20 +3,9 @@
 import type { PomodoroState } from "../core/model/types";
 import { Keys } from "../core/model/types";
 import * as pomodoro from "../core/pomodoro/machine";
-import type { BgContext } from "./context";
+import { type BgContext, localized } from "./context";
 
 export const POMODORO_ALARM = "pomodoro";
-
-/** Non-empty translated message, else the English fallback (no i18n in some environments). */
-function localized(
-  runtime: BgContext["ports"]["runtime"],
-  key: string,
-  subs: string | string[] | undefined,
-  fallback: string,
-): string {
-  const msg = runtime.getMessage?.(key, subs);
-  return typeof msg === "string" && msg.trim() !== "" ? msg : fallback;
-}
 
 /** Phase name, translated. Literal keys keep scripts/check-i18n.mjs able to see them. */
 function phaseLabel(runtime: BgContext["ports"]["runtime"], phase: PomodoroState["phase"]): string {

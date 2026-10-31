@@ -1,5 +1,5 @@
 /**
- * Backup reminder and backup stamp (docs/PHASE4.md §1, §3). `evaluateBackupReminder` runs on
+ * Backup reminder and backup stamp. `evaluateBackupReminder` runs on
  * the daily `backup-reminder` alarm, once at init, and when the cadence setting changes;
  * `recordBackup` runs after every backup produced through a command. Callers hold the lanes
  * (or run during init, before any command).

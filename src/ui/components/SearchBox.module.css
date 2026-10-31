@@ -33,7 +33,7 @@
   align-items: center;
   gap: var(--sp-1);
 }
-/* Dashboard top bar: one 40 px field, no margins, on the card surface (UI review C2.5). */
+/* Dashboard top bar: one 40 px field, no margins, on the card surface. */
 .dash {
   margin: 0;
 }

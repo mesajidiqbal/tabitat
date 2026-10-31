@@ -5,12 +5,12 @@
  * value, `expectedRev`). A `conflict` re-reads storage and replays the ops on the fresh record
  * (at most 3 times). When the retries run out, another error comes back, or an op cannot apply
  * on the replayed record (e.g. the list filled up elsewhere), the ops stay queued and `error`
- * says why until the user picks `retry()` or `discard()` (review C-B2 / C-U3).
+ * says why until the user picks `retry()` or `discard()`.
  *
  * The queue (ops, error, retry count, write state) lives in a module-level store keyed by `id`,
  * like note drafts (noteDrafts.ts), not in the component: a scope switch, a collapsed panel
  * section or a widget toggled off unmounts the editor, and a remount with the same id adopts the
- * queue, so the Retry / Discard row comes back with the pending edits (review C5.3). Only closing
+ * queue, so the Retry / Discard row comes back with the pending edits. Only closing
  * the page loses a failed edit (`pagehide` still flushes what can be written).
  */
 import { useEffect, useState } from "preact/hooks";
@@ -63,6 +63,8 @@ interface QueueState<V> {
   opts: SyncedRecordOptions<V>;
   /** Re-renders of the mounted editors. */
   listeners: Set<() => void>;
+  /** Bumped by dropSyncedRecords: a write started before it is ignored when it settles. */
+  gen: number;
 }
 
 const MAX_CONFLICT_RETRIES = 3;
@@ -81,6 +83,7 @@ function queueFor<V>(opts: SyncedRecordOptions<V>): QueueState<V> {
       again: false,
       opts,
       listeners: new Set(),
+      gen: 0,
     };
     queues.set(opts.id, q as QueueState<unknown>);
   }
@@ -138,14 +141,17 @@ function flush<V>(q: QueueState<V>): void {
   }
   q.inFlight = true;
   const o = q.opts;
+  const gen = q.gen;
   o.write(next, b.rev)
     .then((rev) => {
+      if (q.gen !== gen) return;
       q.known = { value: next, rev };
       q.ops.splice(0, batch.length);
       q.retries = 0;
       for (const op of batch) op.done(true);
     })
     .catch(async (e: unknown) => {
+      if (q.gen !== gen) return;
       if (e instanceof RpcError && e.code === "conflict" && q.retries < MAX_CONFLICT_RETRIES) {
         q.retries++;
         q.known = await q.opts.reread().catch(() => q.known);
@@ -163,6 +169,26 @@ function flush<V>(q: QueueState<V>): void {
       }
       prune(o.id);
     });
+}
+
+/**
+ * "Erase all data" ran (records.ts): every queue drops its edits (their promises resolve false),
+ * error and acknowledged copy, in place so mounted editors keep listening; a write in flight is
+ * ignored when it settles. Nothing typed before the erase is written after it.
+ */
+export function dropSyncedRecords(): void {
+  for (const q of queues.values()) {
+    clearTimeout(q.timer);
+    q.timer = undefined;
+    const dropped = q.ops.splice(0);
+    q.error = null;
+    q.retries = 0;
+    q.known = null;
+    q.again = false;
+    q.gen++;
+    for (const op of dropped) op.done(false);
+    rerender(q);
+  }
 }
 
 /** Tests: drop every queue (pending timers included), as a fresh page would start. */

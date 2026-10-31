@@ -69,7 +69,7 @@ describe("todo list helpers", () => {
     expect(off[0] && "doneAt" in off[0]).toBe(false);
   });
 
-  it("setDone is idempotent: two checks from different bases converge (C-B3)", () => {
+  it("setDone is idempotent: two checks from different bases converge", () => {
     const base = [todo("a", 0)];
     // Surface A checks the item and its write lands first.
     const a = setDone(base, "a", true, 10);

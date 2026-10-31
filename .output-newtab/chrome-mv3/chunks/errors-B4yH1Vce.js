@@ -1,0 +1,1 @@
+import{C as e}from"./controls.module-B8Zj33ss.js";var t={conflict:`err_conflict`,busy:`err_busy`,not_found:`err_not_found`,invalid:`err_invalid`,limit:`err_limit`,internal:`err_internal`};function n(n,r){let i=Object.hasOwn(t,n)?t[n]:t.internal;return{text:e(i),detail:r}}export{n as t};

@@ -1,5 +1,5 @@
 /**
- * Bookmarks import planner (docs/PHASE3.md §6, worker side). Pure: decides which entries go
+ * Bookmarks import planner. Pure: decides which entries go
  * where; the worker assigns ids and writes. Every entry is either added or skipped
  * (`added + skipped === entries.length`). Warnings are short codes `<code>:<count>` the UI
  * translates: unsupported, duplicates, entries_limit, quicklinks_limit, links_limit (entries
@@ -93,7 +93,7 @@ function isUnder(path: readonly string[], root: readonly string[]): boolean {
 /**
  * One bucket per first-level folder under `root` (the selected folder, else the common root of
  * all entries); entries directly at the root, or (defensively) not under it, share a bucket named
- * after the root. Same-named sibling folders merge into one bucket (decided, PHASE3 §6).
+ * after the root. Same-named sibling folders merge into one bucket.
  */
 function bucketsPerFolder(
   entries: readonly BookmarkInput[],

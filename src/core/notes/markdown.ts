@@ -1,5 +1,5 @@
 /**
- * Light markdown for notes (docs/PHASE4.md §4 Notes). Pure: returns a tree the UI renders with
+ * Light markdown for notes. Pure: returns a tree the UI renders with
  * Preact elements (never innerHTML), so every character of the input stays text.
  *
  * Blocks: `#` / `##` headings, paragraphs (lines joined with "\n"), unordered (`-` / `*`) and

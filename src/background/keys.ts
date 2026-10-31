@@ -39,7 +39,18 @@ export const BgKeys = {
    * worker on every change (and once, empty, at startup); read by the popup's side panel button.
    */
   sidePanelOpen: "sidepanel:open",
+  /**
+   * Unsorted workspaces no window claimed at the last context reset (storage.session,
+   * `UnsortedSweep`): trashed once `dueAt` passed if still unclaimed (TabTracker).
+   */
+  unsortedSweep: "sweep:unsorted",
 } as const;
+
+/** Value of BgKeys.unsortedSweep. */
+export interface UnsortedSweep {
+  dueAt: number;
+  ids: string[];
+}
 
 /** Value of BgKeys.backupReminder. */
 export const BackupReminderSchema = v.object({

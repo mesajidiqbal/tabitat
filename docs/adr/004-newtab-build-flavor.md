@@ -1,16 +1,13 @@
-# ADR-004: New-tab override ships as a separate build flavor
+# ADR-004: the dashboard is the new-tab page
 
-Status: accepted (2026-10-30). Codex recommended flavors; Gemini a single
-build with a "minimal" page. Chosen: flavors.
+Status: accepted, revised 2026-10-31 (originally 2026-10-30: the override shipped as a separate
+build flavor).
 
-Context: `chrome_url_overrides.newtab` cannot be toggled at runtime and
-Chrome prompts users about NTP changes; many users refuse NTP takeovers.
+Decision: a single build. The manifest always sets `chrome_url_overrides.newtab` to
+`dashboard.html`; there is one store listing, "Tabitat", and one zip.
 
-Decision: one codebase, two builds from an env flag (`TABITAT_FLAVOR=
-default|newtab`). The default listing has no override; the dashboard is a
-normal extension page reachable from popup/side panel and bookmarkable
-(`chrome-extension://<id>/dashboard.html`). The "Tabitat New Tab" listing
-adds the override pointing to the same dashboard. Both share storage
-format; only one may be installed at a time (onboarding warns).
+Why: Chrome prompts users about new-tab page changes, and users can restore Chrome's page from
+that prompt. The dashboard is still reachable from the popup and the side panel, and is
+bookmarkable (`chrome-extension://<id>/dashboard.html`).
 
-Consequences: two store listings to maintain; CI builds both zips.
+Consequences: one listing and one zip to maintain; CI builds once.

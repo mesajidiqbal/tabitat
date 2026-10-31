@@ -1,5 +1,5 @@
 /**
- * Welcome tour (docs/PHASE5.md §1): four short cards and a Done button. Opened once by the
+ * Welcome tour: four short cards and a Done button. Opened once by the
  * worker on first install, and from Options → About. Reads storage only for the theme; the one
  * write (`system.onboarded`) goes through the worker.
  */

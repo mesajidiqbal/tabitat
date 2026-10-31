@@ -1,6 +1,6 @@
 /**
  * Suspender (ARCHITECTURE §5.7): opt-in alarm scan that discards idle tabs, manual
- * "suspend others", and duplicate closing. `tabs.discard` replaces the tab id (spike S11);
+ * "suspend others", and duplicate closing. `tabs.discard` replaces the tab id (measured on Chrome);
  * TabTracker follows tabs.onReplaced. Windows with a switch op are left alone.
  */
 

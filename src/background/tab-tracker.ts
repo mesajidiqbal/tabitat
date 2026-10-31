@@ -10,7 +10,7 @@
  */
 
 import type { ClosedTab, WindowState, WorkspaceMeta, WorkspaceTabs } from "../core/model/types";
-import { Keys, LIMITS, PROVISIONAL_MS } from "../core/model/types";
+import { isTentative, Keys, LIMITS, PROVISIONAL_MS } from "../core/model/types";
 import { type SnapshotOptions, snapshotWindow } from "../core/ops/snapshot";
 import type { LiveGroup, LiveTab, LiveWindow } from "../core/ops/types";
 import {
@@ -22,10 +22,11 @@ import {
   unwrapUrl,
 } from "../core/ops/url";
 import type { TabChangeInfo, TabRemoveInfo, Unsubscribe } from "../platform/events";
-import type { BgContext } from "./context";
-import { BG_PREFIX, BgKeys, type LastKnownWindow } from "./keys";
+import { type BgContext, localized } from "./context";
+import { BG_PREFIX, BgKeys, type LastKnownWindow, type UnsortedSweep } from "./keys";
 import { Lane } from "./lanes";
 import type { ReadyState } from "./ready";
+import { matchLateWindow, ownedWorkspaceIds } from "./reconciler";
 
 export interface TrackerDeps {
   /** Init barrier; a degraded worker does not track (it must not write). */
@@ -39,6 +40,10 @@ export interface TrackerDeps {
   onOrphanedOp?(windowId: number): Promise<void>;
   onWindowGone?(windowId: number): Promise<void>;
   onActivated?(tabId: number, windowId: number): Promise<void>;
+  /** Storage-only session generation, before a late similarity match (matchLateWindow). */
+  takeStorageGeneration?(): Promise<unknown>;
+  /** A late window was matched to a workspace (re-check `recovery:hint`; never throws here). */
+  onLateMatch?(): Promise<unknown>;
   debounceMs?: number;
   maxWaitMs?: number;
 }
@@ -64,9 +69,12 @@ const SNAPSHOT_FIELDS: ReadonlyArray<keyof TabChangeInfo> = [
 /** Recently-closed entries are not worth keeping for these. */
 const BORING = /^(chrome|edge|brave):\/\/newtab\/?$|^about:blank$/;
 
+/** How long after a context reset unclaimed Unsorted workspaces wait before the sweep (F4). */
+export const UNSORTED_SWEEP_GRACE_MS = PROVISIONAL_MS;
+
 export const flushLanes = (windowId: number): string[] => [Lane.window(windowId), Lane.wsIndex];
 
-/** The minimal LiveTab kept in the last-known map. */
+/** The minimal LiveTab kept in the last-known map (favicon sanitized). */
 function minimalTab(t: LiveTab): LiveTab {
   const out: LiveTab = {
     id: t.id,
@@ -80,7 +88,9 @@ function minimalTab(t: LiveTab): LiveTab {
     discarded: t.discarded,
     audible: false,
   };
-  if (t.favIconUrl) out.favIconUrl = t.favIconUrl;
+  // Same favicon policy as saved records: no data: (or other disallowed) URLs in the cache.
+  const favIconUrl = sanitizeFavIconUrl(t.favIconUrl);
+  if (favIconUrl) out.favIconUrl = favIconUrl;
   if (t.pendingUrl) out.pendingUrl = t.pendingUrl;
   if (t.status) out.status = t.status;
   return out;
@@ -206,6 +216,22 @@ export class TabTracker {
   }
 
   /**
+   * Forgets every in-memory fact (pending flushes, dirty marks, last-known copies, ghosts,
+   * forgotten tabs): used after `data.eraseAll` wiped storage, before init re-seeds from the
+   * live windows. Listeners stay registered. The caller holds the global lane.
+   */
+  reset(): void {
+    for (const p of this.pending.values()) clearTimeout(p.timer);
+    this.pending.clear();
+    this.dirty.clear();
+    this.lk.clear();
+    this.lkDirty.clear();
+    this.ghosts.clear();
+    this.forgotten.clear();
+    this.forgotEmpty.clear();
+  }
+
+  /**
    * A command (tabs.moveToWorkspace) saved `tabId` into another workspace and is about to close
    * it: the tab leaves the last-known copy of `windowId` now, and a removal of it is not a
    * "recently closed" tab. When it was the window's last tab, the window's close snapshots an
@@ -302,15 +328,20 @@ export class TabTracker {
     }
   }
 
-  /** Snapshots a window now (in its lanes). Clears the dirty marker unless re-marked meanwhile. */
-  async flush(windowId: number): Promise<void> {
+  /**
+   * Snapshots a window now (in its lanes; `unlaned` when the caller already holds the global
+   * lane). Clears the dirty marker unless re-marked meanwhile.
+   */
+  async flush(windowId: number, opts: { unlaned?: boolean } = {}): Promise<void> {
     const p = this.pending.get(windowId);
     if (p) {
       clearTimeout(p.timer);
       this.pending.delete(windowId);
     }
     const mark = this.dirty.get(windowId);
-    const res = await this.ctx.lanes.run(flushLanes(windowId), () => this.snapshotNow(windowId));
+    const res = opts.unlaned
+      ? await this.snapshotNow(windowId)
+      : await this.ctx.lanes.run(flushLanes(windowId), () => this.snapshotNow(windowId));
     if (this.dirty.get(windowId) === mark && !this.pending.has(windowId)) {
       this.dirty.delete(windowId);
       // A window that is gone is handled by windows.onRemoved / reconcile, not here.
@@ -339,7 +370,7 @@ export class TabTracker {
   /**
    * Snapshot options for a window whose active workspace is `wsId` (named): placeholders of
    * another workspace that are still saved there belong to an interrupted switch and are not
-   * absorbed (review L).
+   * absorbed.
    */
   private async snapshotOptsFor(
     win: LiveWindow,
@@ -380,7 +411,10 @@ export class TabTracker {
     const win = await this.ctx.getWindow(windowId);
     if (!win) return "gone";
     this.seed([win]);
-    const state = await repo.getWindowState(windowId);
+    let state = await repo.getWindowState(windowId);
+    // No record at all: a window that appeared after init (a late browser restore). Try the
+    // reconciler's matching first; only an unmatched window gets a new Unsorted workspace.
+    if (state === null) state = await this.matchLate(win);
     let wsId = state?.activeWorkspaceId ?? null;
     let prev: WorkspaceTabs | null = null;
     let meta: WorkspaceMeta | null = null;
@@ -399,15 +433,15 @@ export class TabTracker {
     }
     const writes: Record<string, unknown> = {};
     let expired = false;
-    if (state?.provisional) {
+    if (isTentative(state)) {
       // Provisional (heuristic) match: the pre-reconciliation tabs stay under ws:prev:<id>.
       if (prev && !(await repo.getWorkspacePrev(wsId))) {
         writes[Keys.wsPrev(wsId)] = { tabs: prev, savedAt: ports.now() };
       }
-      if (ports.now() - (state.provisionalAt ?? 0) >= PROVISIONAL_MS) {
+      if (ports.now() - (state?.provisionalAt ?? 0) >= PROVISIONAL_MS) {
         writes[Keys.window(windowId)] = {
           activeWorkspaceId: wsId,
-          sessionEpoch: state.sessionEpoch,
+          sessionEpoch: state?.sessionEpoch ?? this.ctx.epoch,
         } satisfies WindowState;
         expired = true;
       }
@@ -419,6 +453,25 @@ export class TabTracker {
     // The provisional window is over: the pre-reconciliation copy is released.
     if (expired) await repo.remove(Keys.wsPrev(wsId));
     return snap === prev ? "same" : "written";
+  }
+
+  /** matchLateWindow, never throwing (a failed match only means a new Unsorted workspace). */
+  private async matchLate(win: LiveWindow): Promise<WindowState | null> {
+    try {
+      const deps = this.deps.takeStorageGeneration
+        ? { takeStorageGeneration: this.deps.takeStorageGeneration }
+        : {};
+      const state = await matchLateWindow(this.ctx, win, deps);
+      if (state && this.deps.onLateMatch) {
+        await this.deps
+          .onLateMatch()
+          .catch((e) => this.ctx.log.warn("[tabitat] recovery hint re-check failed", e));
+      }
+      return state;
+    } catch (e) {
+      this.ctx.log.warn("[tabitat] late window match failed", e);
+      return null;
+    }
   }
 
   // ------------------------------------------------------------------ last-known windows
@@ -545,7 +598,7 @@ export class TabTracker {
     this.lkDelete(info.windowId, tabId);
     if (await this.deps.wasClosedBySwitch(tabId, info.windowId)) {
       // The switch saved this tab before closing it; a navigation that landed after that check
-      // is in the last-known copy (review S).
+      // is in the last-known copy.
       if (known) await this.deps.onSwitchClosedTab?.(tabId, info.windowId, known);
       return;
     }
@@ -574,9 +627,9 @@ export class TabTracker {
    * Window closed. Its last-known contents (it can no longer be queried) are snapshotted into
    * its workspace: a named workspace keeps them (closed, not deleted); an Unsorted workspace's
    * tabs go to recently closed and the workspace to the trash, or, when it holds nothing worth
-   * restoring, it is deleted without a trash entry.
+   * restoring, it is deleted without a trash entry. `unlaned`: the caller holds the global lane.
    */
-  async handleWindowRemoved(windowId: number): Promise<void> {
+  async handleWindowRemoved(windowId: number, opts: { unlaned?: boolean } = {}): Promise<void> {
     const p = this.pending.get(windowId);
     if (p) clearTimeout(p.timer);
     this.pending.delete(windowId);
@@ -587,7 +640,7 @@ export class TabTracker {
     this.forgotEmpty.delete(windowId);
     for (const [tabId, w] of this.forgotten) if (w === windowId) this.forgotten.delete(tabId);
     const { repo, ports } = this.ctx;
-    await this.ctx.lanes.run([...flushLanes(windowId), Lane.wsMeta, Lane.trash], async () => {
+    const work = async () => {
       if (await repo.getOp(windowId)) await this.deps.onOrphanedOp?.(windowId);
       const state = await repo.getWindowState(windowId);
       const removals: string[] = [Keys.window(windowId), Keys.dirty(windowId)];
@@ -613,13 +666,9 @@ export class TabTracker {
       } else {
         const tabs = snap ?? ws?.tabs ?? null;
         const closedAt = ports.now();
-        // Nothing worth restoring (no tabs, or only blank / unrestorable ones): the Unsorted
+        // Nothing worth restoring (no saved links, no tabs or only blank / unrestorable ones): the Unsorted
         // workspace is deleted outright below, without a recently-closed or trash entry.
-        const worthKeeping = (tabs?.tabs ?? []).some(
-          (t) =>
-            !isBlankPageUrl(t.url) && classifyUrl(t.url, this.ctx.classifyOptions()) !== "skip",
-        );
-        if (tabs && worthKeeping) {
+        if (tabs && this.worthKeeping(tabs, ws?.meta)) {
           const entries = [...tabs.tabs]
             .sort((a, b) => b.index - a.index)
             .map((t) => {
@@ -654,15 +703,126 @@ export class TabTracker {
       }
       if (Object.keys(writes).length > 0) await repo.setMany(writes);
       await repo.remove(removals);
-    });
+    };
+    if (opts.unlaned) await work();
+    else await this.ctx.lanes.run([...flushLanes(windowId), Lane.wsMeta, Lane.trash], work);
     await this.ctx.ports.session.remove(BgKeys.lk(windowId)).catch(() => {});
     await this.deps.onWindowGone?.(windowId);
+  }
+
+  /**
+   * Anything restorable: a tab that is not blank / unrestorable, or a saved link (`tabs.park`)?
+   * Else no trash entry is made.
+   */
+  private worthKeeping(tabs: WorkspaceTabs, meta?: WorkspaceMeta): boolean {
+    if ((meta?.resources.length ?? 0) > 0) return true;
+    return tabs.tabs.some(
+      (t) => !isBlankPageUrl(t.url) && classifyUrl(t.url, this.ctx.classifyOptions()) !== "skip",
+    );
+  }
+
+  // ------------------------------------------------------------------ post-grace housekeeping
+
+  /**
+   * Tentative (provisional / verifying) windows past PROVISIONAL_MS are flushed: the snapshot
+   * ends the tentative period (and releases ws:prev) even when the window saw no tab event, so a
+   * stale "Recovery available" banner does not stay. Session-generation alarm.
+   */
+  async expireTentative(): Promise<number[]> {
+    const now = this.ctx.ports.now();
+    const due = [...(await this.ctx.repo.listWindowStates())]
+      .filter(([, st]) => isTentative(st) && now - (st.provisionalAt ?? 0) >= PROVISIONAL_MS)
+      .map(([id]) => id);
+    for (const id of due) {
+      await this.flush(id).catch((e) => this.ctx.log.warn("[tabitat] tentative expiry", id, e));
+    }
+    return due;
+  }
+
+  /**
+   * Init after a worker-context reset (browser restart, extension update), once reconciliation
+   * ran: remembers the Unsorted workspaces no window claimed (storage.session, so it lasts for
+   * this browser session only). After UNSORTED_SWEEP_GRACE_MS, those still unclaimed (a late
+   * restored window may claim one meanwhile: matchLateWindow) go to the trash. Unsorted
+   * workspaces created in this session are never swept (a window may have switched away from its
+   * Unsorted on purpose).
+   */
+  async planUnsortedSweep(): Promise<string[]> {
+    const { repo, ports } = this.ctx;
+    const owned = await ownedWorkspaceIds(this.ctx.repo);
+    const ids = (await repo.listWorkspaces())
+      .filter((w) => w.meta.kind === "unsorted" && !owned.has(w.meta.id))
+      .map((w) => w.meta.id);
+    if (ids.length === 0) {
+      await ports.session.remove(BgKeys.unsortedSweep);
+      return [];
+    }
+    const plan: UnsortedSweep = { dueAt: ports.now() + UNSORTED_SWEEP_GRACE_MS, ids };
+    await ports.session.set({ [BgKeys.unsortedSweep]: plan });
+    return ids;
+  }
+
+  /**
+   * Runs a due sweep planned by planUnsortedSweep (session-generation alarm): each planned
+   * Unsorted workspace that still exists, is still Unsorted and is still owned by no window
+   * moves to the trash (restorable, 30-day purge) like a closed window's; one with nothing
+   * restorable is deleted outright. Its notes/todos go with the trash purge. Takes lanes
+   * key:ws:index, key:ws:meta and key:trash. Returns the swept ids.
+   */
+  async runUnsortedSweep(): Promise<string[]> {
+    const { repo, ports } = this.ctx;
+    const plan = await ports.session
+      .get<UnsortedSweep>(BgKeys.unsortedSweep)
+      .catch(() => undefined);
+    if (!plan || !Array.isArray(plan.ids) || ports.now() < plan.dueAt) return [];
+    return this.ctx.lanes.run([Lane.wsIndex, Lane.wsMeta, Lane.trash], async () => {
+      const owned = await ownedWorkspaceIds(this.ctx.repo);
+      const swept: string[] = [];
+      const trash = await repo.getTrash();
+      const now = ports.now();
+      let trashed = false;
+      for (const id of plan.ids) {
+        if (owned.has(id)) continue;
+        const ws = await repo.getWorkspace(id);
+        if (ws?.meta.kind !== "unsorted") continue;
+        if (this.worthKeeping(ws.tabs, ws.meta)) {
+          trash.items.push({
+            id: ports.newId(),
+            kind: "workspace",
+            deletedAt: now,
+            meta: ws.meta,
+            tabs: ws.tabs,
+          });
+          trashed = true;
+        }
+        swept.push(id);
+      }
+      if (swept.length > 0) {
+        const gone = new Set(swept);
+        const writes: Record<string, unknown> = {
+          [Keys.wsIndex]: (await repo.getWorkspaceIndex()).filter((x) => !gone.has(x)),
+        };
+        if (trashed) writes[Keys.trash] = trash;
+        // Trash copy first, then the records (nothing is lost if the worker dies in between).
+        await repo.setMany(writes);
+        await repo.remove(
+          swept.flatMap((id) => [Keys.wsMeta(id), Keys.wsTabs(id), Keys.wsPrev(id)]),
+        );
+      }
+      await ports.session.remove(BgKeys.unsortedSweep);
+      return swept;
+    });
   }
 
   private closedWindowMeta(windowId: number, now: number): WorkspaceMeta {
     return {
       id: this.ctx.ports.newId(),
-      name: `Closed window ${windowId}`,
+      name: localized(
+        this.ctx.ports.runtime,
+        "closedWindowName",
+        String(windowId),
+        `Closed window ${windowId}`,
+      ),
       color: "grey",
       kind: "unsorted",
       resources: [],

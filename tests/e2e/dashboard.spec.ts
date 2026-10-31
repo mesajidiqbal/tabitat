@@ -1,5 +1,5 @@
 /**
- * Phase 4 dashboard e2e (installed Chrome, built extension; docs/PHASE4.md §8 (i)(j)(k)(m)).
+ * Dashboard e2e (installed Chrome, built extension).
  * Seeding writes valid records straight into storage.local from the worker (the UI only reads
  * storage); every UI write must come back through the worker with a bumped rev.
  */
@@ -240,13 +240,11 @@ test("(k) pomodoro: enable the widget, Start shows a countdown and sets the key"
   await expect(page).toHaveTitle("Tabitat");
 });
 
-test("(m) the newtab flavor overrides the new tab page with dashboard.html", () => {
-  const file = resolve(".output-newtab/chrome-mv3/manifest.json");
-  expect(existsSync(file), "run `npm run build:newtab` first").toBe(true);
+test("(m) the build overrides the new tab page with dashboard.html", () => {
+  const file = resolve(".output/chrome-mv3/manifest.json");
+  expect(existsSync(file), "run `npm run build` first").toBe(true);
   const manifest = JSON.parse(readFileSync(file, "utf8")) as {
     chrome_url_overrides?: { newtab?: string };
   };
   expect(manifest.chrome_url_overrides?.newtab).toBe("dashboard.html");
-  const plain = JSON.parse(readFileSync(resolve(".output/chrome-mv3/manifest.json"), "utf8"));
-  expect(plain.chrome_url_overrides).toBeUndefined();
 });

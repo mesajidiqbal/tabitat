@@ -19,7 +19,7 @@ export const DIRECT_SCHEMES: readonly string[] = [
   "opera:",
 ];
 /**
- * Internal schemes the running browser can open directly. Chrome (spike S13): creating an
+ * Internal schemes the running browser can open directly. Chrome: creating an
  * edge:// or brave:// tab yields an empty tab, so only chrome: and about: by default.
  */
 export const DEFAULT_DIRECT_SCHEMES: readonly string[] = ["chrome:", "about:"];

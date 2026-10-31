@@ -177,7 +177,7 @@ export function createTabsPort(): TabsPort {
       await chrome.tabs.update(tabId, props);
     },
     async discard(tabId) {
-      // The returned tab has a NEW id (spike S11); TabTracker follows tabs.onReplaced.
+      // The returned tab has a NEW id (measured on Chrome); TabTracker follows tabs.onReplaced.
       await chrome.tabs.discard(tabId);
     },
     async move(tabId, to) {

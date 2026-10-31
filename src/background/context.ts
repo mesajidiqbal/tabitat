@@ -28,6 +28,20 @@ export function sanitizeWindow(win: LiveWindow): LiveWindow {
   };
 }
 
+/**
+ * Non-empty translated message, else the English fallback (no chrome.i18n in some environments,
+ * or a key missing from the locale). Callers pass literal keys so scripts/check-i18n.mjs sees them.
+ */
+export function localized(
+  runtime: BgPorts["runtime"],
+  key: string,
+  subs: string | string[] | undefined,
+  fallback: string,
+): string {
+  const msg = runtime.getMessage?.(key, subs);
+  return typeof msg === "string" && msg.trim() !== "" ? msg : fallback;
+}
+
 export class BgContext {
   /** Browser-session epoch; set by init before any handler runs. */
   epoch = "";
@@ -79,7 +93,12 @@ export class BgContext {
     const id = this.ports.newId();
     const meta: WorkspaceMeta = {
       id,
-      name: `Unsorted (window ${windowId})`,
+      name: localized(
+        this.ports.runtime,
+        "unsortedWindowName",
+        String(windowId),
+        `Unsorted (window ${windowId})`,
+      ),
       color: "grey",
       kind: "unsorted",
       windowHint: windowId,

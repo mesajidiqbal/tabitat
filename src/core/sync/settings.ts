@@ -1,5 +1,5 @@
 /**
- * Settings sync rules (docs/PHASE3.md §4). Pure: the worker's settings-sync service does the I/O.
+ * Settings sync rules. Pure: the worker's settings-sync service does the I/O.
  * Last-write-wins on `Settings.updatedAt`; `rev` is local-only; `theme` and an image wallpaper
  * are device-specific and never leave the device.
  */

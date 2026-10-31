@@ -1,5 +1,5 @@
 /**
- * Pure todo-list edits (docs/PHASE4.md §4 Todos). Every helper returns a new array ordered by
+ * Pure todo-list edits. Every helper returns a new array ordered by
  * position with `order` renumbered 0..n-1, so the list written back is always canonical.
  */
 import { isValidId } from "@/core/model/id";

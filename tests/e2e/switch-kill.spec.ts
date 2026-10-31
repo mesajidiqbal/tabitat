@@ -1,5 +1,5 @@
 /**
- * Integration gate (review Y): a real Chrome service worker is stopped ~50 ms into a 30-tab
+ * Integration gate: a real Chrome service worker is stopped ~50 ms into a 30-tab
  * workspace switch. After the worker is woken again, the durable op journal must finish the
  * switch with exactly the target's tabs (no duplicates) and the outgoing workspace intact.
  * Uses the raw CDP driver (no Playwright on page targets) and ServiceWorker.stopWorker.

@@ -1,5 +1,5 @@
 /**
- * Dashboard search (docs/PHASE4.md §4): the popup's `search()` index with a results dropdown.
+ * Dashboard search: the popup's `search()` index with a results dropdown.
  * ↑↓ select, Enter opens the hit, or with no hit searches the web with the browser's default
  * engine in this tab (chrome.search.query; Shift+Enter always does). `/` focuses; Esc clears,
  * then leaves the box.
@@ -51,7 +51,7 @@ export function SearchWidget(_: WidgetProps) {
   }, []);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    // IME: keys that pick or confirm a composition belong to the IME, not the search (C-B8).
+    // IME: keys that pick or confirm a composition belong to the IME, not the search.
     if (e.isComposing) return;
     const k = e.key;
     if (k === "ArrowDown" && open) setSel(effectiveSelection(selected + 1, hits.length));

@@ -106,15 +106,35 @@ export const owners = computed(() => {
   }
   return out;
 });
-/** Ordered workspaces: the current window's active one first, then ws:index order. */
+/**
+ * Ordered workspaces, stable across switches: the named ones in ws:index order, then the Unsorted
+ * ones (also in index order). The active one is highlighted in place, never moved.
+ */
 export const workspaces = computed(() => {
   const metas = store.metas.value;
   const list = store.index.value.map((id) => metas[id]).filter((m): m is WorkspaceMeta => !!m);
-  const active = activeWorkspaceId.value;
-  const i = list.findIndex((m) => m.id === active);
-  if (i > 0) list.unshift(...list.splice(i, 1));
-  return list;
+  return [
+    ...list.filter((m) => m.kind !== "unsorted"),
+    ...list.filter((m) => m.kind === "unsorted"),
+  ];
 });
+/** The named workspaces in order: what the 1-9 keys index. */
+export const namedWorkspaces = computed(() =>
+  workspaces.value.filter((m) => m.kind !== "unsorted"),
+);
+/** The named workspaces Move up / down steps over: all, or those among `peers` (a card group). */
+export function movable(peers?: readonly string[]): WorkspaceMeta[] {
+  const named = namedWorkspaces.value;
+  if (!peers) return named;
+  const among = new Set(peers);
+  return named.filter((m) => among.has(m.id));
+}
+/** Whether the named workspace `id` can move up / down in the order (within `peers`). */
+export function canMove(id: string, peers?: readonly string[]): { up: boolean; down: boolean } {
+  const named = movable(peers);
+  const i = named.findIndex((m) => m.id === id);
+  return { up: i > 0, down: i >= 0 && i < named.length - 1 };
+}
 /** The current window has its side panel open. */
 export const sidePanelOpenHere = computed(() => {
   const w = store.windowId.value;

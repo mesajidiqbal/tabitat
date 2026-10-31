@@ -1,5 +1,5 @@
 /**
- * Todos widget (docs/PHASE4.md §4): scope switch, add (Enter), toggle, edit, delete, reorder
+ * Todos widget: scope switch, add (Enter), toggle, edit, delete, reorder
  * (drag or Alt+↑↓), "Clear done"; cap 500 per list. Writes `todo.set` (whole list, expectedRev),
  * rapid edits coalesced over 250 ms (useSyncedRecord).
  */
@@ -12,7 +12,7 @@ import c from "../components/controls.module.css";
 import { EmptyState } from "../components/EmptyState";
 import { useRoving } from "../hooks/useRoving";
 import { Card, SaveError, ScopeSwitch, Skeleton, useScope, type WidgetProps } from "./Card";
-import { records, sanitizeTodoList } from "./records";
+import { installedAtField, records, sanitizeTodoList } from "./records";
 import { TodoRow } from "./TodoRow";
 import {
   addBlocked,
@@ -53,7 +53,7 @@ function TodoList({ scope }: { scope: Scope }) {
     id: Keys.todos(scope),
     stored: { value: stored.items, rev: stored.rev },
     write: (items, expectedRev) =>
-      send("todo.set", { scope, items, expectedRev }).then((r) => r.rev),
+      send("todo.set", { scope, items, expectedRev, ...installedAtField() }).then((r) => r.rev),
     reread: async () => {
       const k = Keys.todos(scope);
       const l = sanitizeTodoList((await chrome.storage.local.get(k))[k]);
@@ -72,7 +72,7 @@ function TodoList({ scope }: { scope: Scope }) {
   const adding = useRef<string | null>(null);
   const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null);
   const addRef = useRef<HTMLInputElement>(null);
-  // The last todo went (deleted, cleared): focus the add box, the list's primary control (C2.3).
+  // The last todo went (deleted, cleared): focus the add box, the list's primary control.
   const roving = useRoving(items.length, { onEmpty: () => addRef.current?.focus() });
   const hintId = useId();
   const full = items.length >= TODO_CAP;
@@ -86,7 +86,7 @@ function TodoList({ scope }: { scope: Scope }) {
     if (value.trim() === "" || full || adding.current === value) return;
     const [id, now] = [newId(), Date.now()];
     adding.current = value;
-    // The text stays in the box until the worker has the item (C-B2): a failed or "list full"
+    // The text stays in the box until the worker has the item: a failed or "list full"
     // add keeps it for another try.
     void rec
       .apply((v) => addTodo(v, value, id, now), {
@@ -155,7 +155,7 @@ function TodoList({ scope }: { scope: Scope }) {
           ))}
         </ul>
       )}
-      {/* The count is always there (C5.5); "Clear done" only once something is done. */}
+      {/* The count is always there; "Clear done" only once something is done. */}
       {items.length > 0 && (
         <div class={s.row}>
           <span class={`${s.muted} ${s.grow}`}>

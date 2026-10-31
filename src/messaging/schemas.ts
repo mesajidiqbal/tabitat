@@ -18,6 +18,8 @@ const Id = IdSchema;
 const WindowId = v.pipe(v.number(), v.integer());
 const TabId = v.pipe(v.number(), v.integer(), v.minValue(0));
 const Rev = v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)));
+/** `meta.installedAt` a record write was based on (record commands; see commands.ts). */
+const InstalledAt = v.optional(v.pipe(v.number(), v.finite()));
 const Empty = v.object({});
 const Name = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200));
 const ScopeSchema = Id;
@@ -59,6 +61,8 @@ export const PayloadSchemas = {
   }),
   "workspace.reorder": v.object({ ids: v.array(Id) }),
   "workspace.delete": v.object({ id: Id }),
+  "workspace.deleteAll": Empty,
+  "data.eraseAll": Empty,
   "workspace.switch": v.object({ windowId: WindowId, workspaceId: Id }),
   "workspace.open": v.object({ workspaceId: Id }),
   "workspace.next": v.object({
@@ -89,13 +93,23 @@ export const PayloadSchemas = {
     days: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(365)),
   }),
   "backup.import": v.object({ file: v.unknown(), mode: v.picklist(["replace", "merge"]) }),
-  "todo.set": v.object({ scope: ScopeSchema, items: v.array(TodoSchema), expectedRev: Rev }),
+  "todo.set": v.object({
+    scope: ScopeSchema,
+    items: v.array(TodoSchema),
+    expectedRev: Rev,
+    installedAt: InstalledAt,
+  }),
   "note.set": v.object({
     scope: ScopeSchema,
     content: v.pipe(v.string(), v.maxLength(1_000_000)),
     expectedRev: Rev,
+    installedAt: InstalledAt,
   }),
-  "quicklink.set": v.object({ items: v.array(QuickLinkSchema), expectedRev: Rev }),
+  "quicklink.set": v.object({
+    items: v.array(QuickLinkSchema),
+    expectedRev: Rev,
+    installedAt: InstalledAt,
+  }),
   "settings.update": v.object({ patch: SettingsPatch, expectedRev: Rev }),
   "settings.syncNow": Empty,
   "import.bookmarks": v.object({

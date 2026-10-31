@@ -16,7 +16,7 @@ describe("tabs.suspend", () => {
     const w = h.fake.windowIds()[0] as number;
     const b = h.fake.tabsOf(w)[1]?.id as number;
     expect(await h.ok("tabs.suspend", { tabId: b })).toBeNull();
-    // tabs.discard replaces the id (spike S11)
+    // tabs.discard replaces the id (measured on Chrome)
     expect(h.fake.hasTab(b)).toBe(false);
     expect(h.fake.tabsOf(w).map((t) => [t.url, t.discarded])).toEqual([
       ["https://a.example/", false],

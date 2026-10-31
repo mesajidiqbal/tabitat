@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   Meta,
+  PomodoroState,
   SessionGeneration,
   SwitchOp,
   WindowState,
@@ -43,6 +44,27 @@ describe("init", () => {
     expect(h.svc.initReport?.contextReset).toBe(false);
     expect(h.svc.initReport?.migrated).toEqual([]);
     expect(h.svc.initReport?.alarmsCreated).toEqual(["flush-dirty"]);
+  });
+
+  it("re-arms a running pomodoro whose alarm was dropped (an overdue one fires at once)", async () => {
+    const h = await setup({ windows: [["https://a.example/"]] });
+    const state = await h.ok("pomodoro.start", {});
+    expect(h.fake.alarms.get("pomodoro")).toEqual({ when: state.endsAt });
+    h.fake.alarms.delete("pomodoro");
+    await h.restart();
+    expect(h.svc.initReport?.alarmsCreated).toContain("pomodoro");
+    expect(h.fake.alarms.get("pomodoro")).toEqual({ when: state.endsAt });
+    // overdue: armed in the past, and the alarm completes the phase
+    h.fake.alarms.delete("pomodoro");
+    h.fake.advance(state.endsAt - h.fake.clock + 60_000);
+    await h.restart();
+    expect(h.fake.alarms.get("pomodoro")?.when).toBe(state.endsAt);
+    await h.svc.onAlarm("pomodoro");
+    expect(stored<PomodoroState>(h.fake, Keys.pomodoro)?.phase).toBe("break");
+    // stopped: nothing armed
+    await h.ok("pomodoro.stop", {});
+    await h.restart();
+    expect(h.fake.alarms.has("pomodoro")).toBe(false);
   });
 
   it("suspend-scan alarm follows the setting", async () => {
@@ -250,6 +272,35 @@ describe("init", () => {
     expect(h.svc.initReport?.errors.some((e) => e.startsWith("reconcile"))).toBe(true);
   });
 
+  it("ReadyBarrier.rerun: a new attempt after success; ready() waits for it; failure degrades (C4)", async () => {
+    const b = new ReadyBarrier();
+    await b.run(async () => {});
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const again = b.rerun(() => gate);
+    let readied = false;
+    void b.ready().then(() => {
+      readied = true;
+    });
+    await Promise.resolve();
+    expect(readied).toBe(false);
+    await expect(b.rerun(async () => {})).rejects.toThrow("already running");
+    release();
+    await again;
+    expect(readied).toBe(true);
+    await expect(
+      b.rerun(async () => {
+        throw new Error("erase init");
+      }),
+    ).rejects.toThrow("erase init");
+    expect(b.isDegraded).toBe(true);
+    // the normal retry path takes over
+    await b.run(async () => {});
+    expect(b.isDegraded).toBe(false);
+  });
+
   it("ReadyBarrier runs once", async () => {
     const b = new ReadyBarrier();
     let n = 0;
@@ -290,14 +341,17 @@ describe("init", () => {
     expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))?.tabs).toHaveLength(6);
     expect(stored<WorkspacePrev>(h.fake, Keys.wsPrev("A"))?.tabs.tabs).toHaveLength(10);
     // a later heuristic assignment (context reset -> reconcile again) never overwrites ws:prev
+    // (same window id, content still matches: tentative without the recovery banner)
     h.fake.session.clear();
     await h.restart();
-    expect(stored<WindowState>(h.fake, Keys.window(w))?.provisional).toBe(true);
+    expect(stored<WindowState>(h.fake, Keys.window(w))).toMatchObject({ verifying: true });
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.provisional).toBeUndefined();
     expect(stored<WorkspacePrev>(h.fake, Keys.wsPrev("A"))?.tabs.tabs).toHaveLength(10);
-    // 10 minutes of tracking end the provisional period and release ws:prev
+    // 10 minutes of tracking end the tentative period and release ws:prev
     h.fake.advance(PROVISIONAL_MS);
     await h.svc.tracker.flush(w);
     expect(stored<WindowState>(h.fake, Keys.window(w))?.provisional).toBeUndefined();
+    expect(stored<WindowState>(h.fake, Keys.window(w))?.verifying).toBeUndefined();
     expect(stored(h.fake, Keys.wsPrev("A"))).toBeUndefined();
   });
 

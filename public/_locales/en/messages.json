@@ -195,22 +195,6 @@
   "switchProgress": {
     "message": "Switch progress"
   },
-  "skippedOne": {
-    "message": "$COUNT$ tab could not be restored",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "skippedMany": {
-    "message": "$COUNT$ tabs could not be restored",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "deletedWorkspace": {
     "message": "Deleted “$NAME$”",
     "placeholders": {
@@ -943,7 +927,7 @@
     }
   },
   "startEmptyHint": {
-    "message": "Keep this window's tabs where they are"
+    "message": "Start with no tabs; this window switches to it"
   },
   "optTitle": {
     "message": "Tabitat settings"
@@ -1371,6 +1355,65 @@
         "content": "$1"
       }
     }
+  },
+  "optDataDelete": {
+    "message": "Delete"
+  },
+  "optDeleteAllWs": {
+    "message": "Delete all workspaces"
+  },
+  "optDeleteAllWsLead": {
+    "message": "Moves every workspace, including Unsorted ones, to the trash, where Undo and restore still work for 30 days. Open windows keep their tabs. Notes and todos are kept."
+  },
+  "optDeleteAllWsPromptOne": {
+    "message": "Move all $P1$ workspace to the trash? Open windows keep their tabs; the trash keeps them 30 days.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optDeleteAllWsPromptMany": {
+    "message": "Move all $P1$ workspaces to the trash? Open windows keep their tabs; the trash keeps them 30 days.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optDeleteAllWsDoneOne": {
+    "message": "Moved $P1$ workspace to the trash.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optDeleteAllWsDoneMany": {
+    "message": "Moved $P1$ workspaces to the trash.",
+    "placeholders": {
+      "p1": {
+        "content": "$1"
+      }
+    }
+  },
+  "optEraseAll": {
+    "message": "Erase all data"
+  },
+  "optEraseAllLead": {
+    "message": "Removes everything Tabitat stores on this device: workspaces, the trash, snapshots, notes, todos, quick links, the wallpaper image and settings. Settings in sync storage are not removed; turn sync off first or clear it in Options › Sync."
+  },
+  "optEraseAllPrompt": {
+    "message": "Erase everything Tabitat stores on this device? This cannot be undone. Export a backup first."
+  },
+  "optEraseAllExportLink": {
+    "message": "Go to Export backup"
+  },
+  "optEraseAllDone": {
+    "message": "All Tabitat data on this device was erased."
+  },
+  "optEraseAllImageFailed": {
+    "message": "Data was erased, but the wallpaper image could not be removed. Remove it from the dashboard's Customize panel."
   },
   "optDataReset": {
     "message": "Reset all settings"
@@ -1894,10 +1937,6 @@
   "dashCardsOrder": {
     "message": "Cards (in this order)"
   },
-  "appNameNewTab": {
-    "message": "Tabitat New Tab",
-    "description": "Name of the new-tab build flavor (manifest). Keep the brand name."
-  },
   "actionTitle": {
     "message": "Tabitat",
     "description": "Toolbar button tooltip (manifest action.default_title)."
@@ -1933,7 +1972,7 @@
     "message": "Good to know"
   },
   "onbWsLimit": {
-    "message": "A switch closes the tabs you leave, so what lives only inside a page is not kept: scroll position, text in a form you have not sent, the page's back history. Tabitat brings back each tab's address, title, pinned state and group. Pinned tabs belong to the window and are never closed by a switch."
+    "message": "A switch closes the tabs you leave, so what lives only inside a page is not kept: scroll position, text in a form you have not sent, the page's back history. Tabitat brings back each tab's address, title and group. Pinned tabs belong to the window: they are never closed by a switch and are not saved per workspace."
   },
   "onbWhereTitle": {
     "message": "Where things live"
@@ -1957,7 +1996,7 @@
     "message": "A full page with quick links, todos, notes and the workspace switcher. Open it from the popup or the side panel, and bookmark it if you like."
   },
   "onbWhereFlavor": {
-    "message": "Tabitat also comes as “Tabitat New Tab”, which shows the dashboard on every new tab. Install only one of the two: both would track the same tabs."
+    "message": "The dashboard is your new tab page. You can still open it from the popup or the side panel."
   },
   "onbKeysTitle": {
     "message": "Shortcuts"
@@ -1999,7 +2038,7 @@
     "message": "Save this window's tabs"
   },
   "saveWindowTabsHint": {
-    "message": "The window's tabs move into the new workspace and it becomes active here"
+    "message": "This window's tabs become the new workspace, active here"
   },
   "allWorkspaces": {
     "message": "All workspaces…"
@@ -2081,5 +2120,64 @@
         "content": "$2"
       }
     }
+  },
+  "savedAsLinksOne": {
+    "message": "$COUNT$ tab was saved as a link (restore limit)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "savedAsLinksMany": {
+    "message": "$COUNT$ tabs were saved as links (restore limit)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "moveUp": {
+    "message": "Move up"
+  },
+  "moveDown": {
+    "message": "Move down"
+  },
+  "workspaceCreated": {
+    "message": "Workspace created"
+  },
+  "copyWindowTabs": {
+    "message": "Copy this window's tabs"
+  },
+  "copyWindowTabsHint": {
+    "message": "The tabs are copied: the current workspace keeps them too, and the new one becomes active here"
+  },
+  "scopeGone": {
+    "message": "Workspace no longer exists"
+  },
+  "unsortedWindowName": {
+    "message": "Unsorted (window $N$)",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "closedWindowName": {
+    "message": "Closed window $N$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "importReason_apply_failed": {
+    "message": "The backup could not be applied."
+  },
+  "importReason_legacy_staging": {
+    "message": "An interrupted import from an older version could not be resumed."
+  },
+  "importReason_unknown": {
+    "message": "The import did not finish."
   }
 }

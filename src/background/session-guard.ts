@@ -3,7 +3,7 @@
  * (placeholders unwrapped), a ring of `settings.sessions.keep` (default 10) under
  * `sessions:index` + `sessions:gen:<n>`, and restore of any generation into a new window.
  * Restore only creates tabs (plus removes the blank tab of the new window): no op record needed.
- * `recovery:hint` upkeep (PHASE3 §1): removed when its generation leaves the ring, and after
+ * `recovery:hint` upkeep: removed when its generation leaves the ring, and after
  * any non-startup generation write once every window of the hint's generation is matched again
  * (e.g. a delayed browser session restore finished).
  */
@@ -59,10 +59,24 @@ export class SessionGuard {
   /**
    * A generation built purely from storage: every workspace's saved tabs as they are
    * (windowId 0). Written before reconciliation assigns windows heuristically, so the
-   * pre-reconciliation state stays recoverable. Always written (forced) unless all are empty.
+   * pre-reconciliation state stays recoverable. Always written (forced) unless all are empty,
+   * or, with `coalesceMs`, when the newest generation is already a storage-only one taken less
+   * than `coalesceMs` ago (its id is returned): late window matches arrive in bursts and must not
+   * push the pre-restart generation out of the ring (each matched workspace's previous tabs are
+   * kept under ws:prev as well).
    */
-  takeFromStorage(): Promise<number | null> {
+  takeFromStorage(opts: { coalesceMs?: number } = {}): Promise<number | null> {
     const run = this.chain.then(async () => {
+      if (opts.coalesceMs !== undefined) {
+        const last = (await this.ctx.repo.getSessionsIndex()).at(-1);
+        const prev = last === undefined ? null : await this.ctx.repo.getSessionGen(last);
+        if (
+          prev?.windows.every((w) => w.windowId === 0) &&
+          this.ctx.ports.now() - prev.takenAt < opts.coalesceMs
+        ) {
+          return prev.id;
+        }
+      }
       const genWindows: SessionWindow[] = (await this.ctx.repo.listWorkspaces()).map((w) => ({
         windowId: 0,
         workspaceId: w.meta.id,
@@ -150,6 +164,20 @@ export class SessionGuard {
     return gen.id;
   }
 
+  /**
+   * Re-checks `recovery:hint` against the live windows now, without writing a generation: a
+   * window restored late was just matched to its workspace, so the "Recovery available" banner
+   * goes once the hint's generation is fully matched (not only at the next generation).
+   */
+  recheckHint(): Promise<void> {
+    const run = this.chain.then(async () => {
+      const windows = await this.ctx.getAllWindows();
+      await this.clearMatchedHint(windows, await this.ctx.repo.listWindowStates());
+    });
+    this.chain = run.catch(() => {});
+    return run;
+  }
+
   /** Generations, newest first, with tab counts (for the recovery screen / dev popup). */
   async list(): Promise<Array<{ id: number; takenAt: number; windows: number; tabs: number }>> {
     const out = [];
@@ -174,6 +202,11 @@ export class SessionGuard {
     const win = await ports.windows.create({ url: "about:blank", focused: true });
     this.deps.lockWindow?.(win.id);
     try {
+      // A restored window starts Unsorted: with a windows record, the tracker's first snapshot
+      // does not run late-window matching on it, which could bind a merged generation to one of
+      // its workspaces and overwrite that workspace's saved tabs.
+      const state: WindowState = { activeWorkspaceId: null, sessionEpoch: this.ctx.epoch };
+      await repo.setMany({ [Keys.window(win.id)]: state });
       const blankIds = win.tabs.map((t) => t.id);
       let offset = 0;
       let firstCreated: number | undefined;

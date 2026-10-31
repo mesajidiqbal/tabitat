@@ -36,7 +36,7 @@ interface Described {
 
 function describeItem(item: TrashItem): Described {
   const scope = (sc: string) =>
-    sc === "global" ? t("scopeGlobal") : (store.metas.value[sc]?.name ?? sc);
+    sc === "global" ? t("scopeGlobal") : (store.metas.value[sc]?.name ?? t("scopeGone"));
   switch (item.kind) {
     case "workspace":
       return {

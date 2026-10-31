@@ -32,7 +32,7 @@ export function sanitizeClosed(raw: unknown): ClosedTab[] {
   return withString(raw, "url");
 }
 
-/** `recovery:hint` (PHASE3 §1): a window of the last session that no live window matched. */
+/** `recovery:hint`: a window of the last session that no live window matched. */
 export interface RecoveryHint {
   generation: number;
   unmatchedWindows: number;

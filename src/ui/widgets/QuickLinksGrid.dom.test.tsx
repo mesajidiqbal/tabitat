@@ -45,7 +45,7 @@ afterEach(() => {
 const tile = (name: string) => screen.getByRole("link", { name });
 
 describe("QuickLinksGrid (DOM)", () => {
-  it("tiles are one Tab stop; arrows, Home and End move focus (C-X1)", () => {
+  it("tiles are one Tab stop; arrows, Home and End move focus", () => {
     render(<QuickLinksGrid />);
     expect(["QA", "QB", "QC"].map((n) => tile(n).getAttribute("tabindex"))).toEqual([
       "0",
@@ -67,7 +67,7 @@ describe("QuickLinksGrid (DOM)", () => {
     expect(screen.getByRole("menu", { name: "Quick link actions: QA" })).toBeTruthy();
   });
 
-  it("Save closes the form once written and focus returns to the Add button (C-X4)", async () => {
+  it("Save closes the form once written and focus returns to the Add button", async () => {
     render(<QuickLinksGrid />);
     fireEvent.click(screen.getByRole("button", { name: "Add quick link" }));
     fireEvent.input(screen.getByRole("textbox", { name: "URL" }), {
@@ -82,7 +82,7 @@ describe("QuickLinksGrid (DOM)", () => {
     );
   });
 
-  it("a failed save keeps the form and its values; Discard drops the edit (C-B2)", async () => {
+  it("a failed save keeps the form and its values; Discard drops the edit", async () => {
     failWith = "internal";
     render(<QuickLinksGrid />);
     fireEvent.click(screen.getByRole("button", { name: "Add quick link" }));

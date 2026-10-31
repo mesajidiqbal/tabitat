@@ -1,5 +1,5 @@
 /**
- * Phase 5 accessibility e2e (docs/PHASE5.md §2): axe-core on every extension page, seeded with
+ * Accessibility e2e: axe-core on every extension page, seeded with
  * data, in light and dark. Zero `serious` / `critical` violations; `moderate` / `minor` are
  * printed. Exclusions (`disableRules` / `exclude`) must carry their reason here: there are none.
  * Interaction states are audited too (a row menu open, an inline confirm open), and the keyboard
@@ -329,7 +329,7 @@ test("grid keyboard in the popup: cells, actions, rows; focus ring on the row", 
   await expect(grid.getByRole("row").last().getByRole("gridcell").first()).toBeFocused();
 });
 
-test("dashboard workspace cards: arrows move in two dimensions; Shift+F10 menu (C3.3)", async () => {
+test("dashboard workspace cards: arrows move in two dimensions; Shift+F10 menu", async () => {
   // Runs last: it adds workspaces the audits above do not expect.
   const now = Date.now();
   const extra = ["gamma", "delta", "epsilon", "zeta"];

@@ -1,5 +1,5 @@
 /**
- * HTML export in the Netscape Bookmark File Format (docs/PHASE4.md §2), so every browser's
+ * HTML export in the Netscape Bookmark File Format, so every browser's
  * bookmark manager can import it. Pure: the worker hands in validated records.
  *
  * - "all": one folder per workspace (its tabs, then a "Saved links" sub-folder when it has

@@ -224,7 +224,7 @@ describe("Options › Data: delete group", () => {
     expect(deleteDatabase).toHaveBeenCalledTimes(1);
   });
 
-  it("erase all data: a failed IndexedDB deletion is reported after the erase (Gemini test gap)", async () => {
+  it("erase all data: a failed IndexedDB deletion is reported after the erase", async () => {
     send.mockResolvedValue(null);
     deleteDatabase.mockRejectedValue(new Error("blocked"));
     renderData();

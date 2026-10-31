@@ -1,5 +1,5 @@
 /**
- * Live-tab actions of the Tabs section (PHASE3 §2, §3, §7): close with undo, close duplicates
+ * Live-tab actions of the Tabs section: close with undo, close duplicates
  * with undo, suspend, park, move to a workspace, and the per-site suspension whitelist. Closing / creating tabs uses
  * chrome.tabs directly (plain browser events the tracker auto-saves); saved state goes through
  * `send()` (ADR-003).

@@ -1,6 +1,6 @@
 # ADR-001: Tech stack — WXT + Preact/signals + plain CSS + valibot + Biome
 
-Status: accepted (2026-10-30). Reviewed by Codex and Gemini; both kept.
+Status: accepted (2026-10-30).
 
 Context: fast, lightweight MV3 extension with five UI surfaces sharing
 components; must be easy for contributors.

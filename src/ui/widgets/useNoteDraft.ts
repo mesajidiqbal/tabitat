@@ -1,5 +1,5 @@
 /**
- * Note draft over `notes:<scope>` (docs/PHASE4.md §4 Notes). Typing keeps a draft and saves it
+ * Note draft over `notes:<scope>`. Typing keeps a draft and saves it
  * 500 ms after the last keystroke (`note.set`, expectedRev = the rev the draft started from).
  * The draft lives in the per-scope store (noteDrafts.ts), not in the component, so it survives
  * unmount and reload. A `conflict` never loses it: it stays, flagged, until the user picks
@@ -12,6 +12,12 @@ import { RpcError } from "@/messaging/errors";
 import { errorInfo, uiError } from "../actions";
 import { getNoteDraft, type NoteDraft, setNoteDraft } from "./noteDrafts";
 import { records, sanitizeNote } from "./records";
+
+/** A draft started under data that has been erased since (another installedAt): never saved. */
+const fromErasedData = (d: NoteDraft): boolean => {
+  const at = records.installedAt.peek();
+  return d.installedAt !== undefined && at !== undefined && d.installedAt !== at;
+};
 
 export const NOTE_SAVE_MS = 500;
 const EMPTY: Note = { content: "", updatedAt: 0, rev: 0 };
@@ -29,6 +35,16 @@ export function useNoteDraft(scope: Scope) {
   const alive = useRef(true);
   const storedRef = useRef(stored);
   storedRef.current = stored;
+  // "Erase all data" ran (records.ts dropped the drafts): forget our acknowledged copy and any
+  // pending save, so neither the erased note nor a save of it comes back.
+  const erasedGen = records.erasedGen.value;
+  const genRef = useRef(erasedGen);
+  if (genRef.current !== erasedGen) {
+    genRef.current = erasedGen;
+    known.current = null;
+    clearTimeout(timer.current);
+    timer.current = undefined;
+  }
 
   const latest = (): Note => {
     const k = known.current;
@@ -50,18 +66,31 @@ export function useNoteDraft(scope: Scope) {
     timer.current = undefined;
     const d = getNoteDraft(scope);
     if (!d || d.conflict) return;
+    if (fromErasedData(d)) {
+      update(null);
+      return;
+    }
     if (saving.has(scope)) {
       again.add(scope);
       return;
     }
     saving.add(scope);
+    const gen = records.erasedGen.peek();
     try {
-      const out = await send("note.set", { scope, content: d.content, expectedRev: d.baseRev });
+      const out = await send("note.set", {
+        scope,
+        content: d.content,
+        expectedRev: d.baseRev,
+        ...(d.installedAt === undefined ? {} : { installedAt: d.installedAt }),
+      });
+      // Erased meanwhile: the answer belongs to the old data.
+      if (records.erasedGen.peek() !== gen) return;
       known.current = out;
       const cur = getNoteDraft(scope);
       if (cur && cur.content === d.content) update(null);
       else if (cur) update({ ...cur, baseRev: out.rev });
     } catch (e) {
+      if (records.erasedGen.peek() !== gen) return;
       const cur = getNoteDraft(scope);
       if (e instanceof RpcError && e.code === "conflict") {
         if (cur) update({ ...cur, conflict: true });
@@ -75,7 +104,13 @@ export function useNoteDraft(scope: Scope) {
   const onInput = (text: string) => {
     const cur = getNoteDraft(scope);
     const conflict = cur?.conflict ?? false;
-    update({ content: text, baseRev: cur ? cur.baseRev : latest().rev, conflict });
+    const at = cur ? cur.installedAt : records.installedAt.peek();
+    update({
+      content: text,
+      baseRev: cur ? cur.baseRev : latest().rev,
+      conflict,
+      ...(at === undefined ? {} : { installedAt: at }),
+    });
     clearTimeout(timer.current);
     timer.current = conflict ? undefined : setTimeout(() => void save(), NOTE_SAVE_MS);
   };
@@ -90,7 +125,16 @@ export function useNoteDraft(scope: Scope) {
   const keepMine = async () => {
     const cur = await readStored().catch(() => latest());
     const d = getNoteDraft(scope);
-    if (d) update({ ...d, baseRev: cur.rev, conflict: false });
+    // Keeping it is a new edit of the data as it is now.
+    const at = records.installedAt.peek();
+    if (d) {
+      update({
+        ...d,
+        baseRev: cur.rev,
+        conflict: false,
+        ...(at === undefined ? {} : { installedAt: at }),
+      });
+    }
     await save();
   };
 
@@ -99,7 +143,8 @@ export function useNoteDraft(scope: Scope) {
     // A clean draft restored from an earlier editor (or a reload) is saved again, unless the
     // stored note already has its text. A conflicted one waits for the user.
     const d = getNoteDraft(scope);
-    if (d && !d.conflict) {
+    if (d && fromErasedData(d)) update(null);
+    else if (d && !d.conflict) {
       if (d.content === latest().content) update(null);
       else timer.current = setTimeout(() => void save(), NOTE_SAVE_MS);
     }

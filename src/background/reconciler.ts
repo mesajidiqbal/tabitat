@@ -8,24 +8,27 @@
  *  - unmatched live windows are matched by placeholder hint, then URL-set similarity;
  *  - a workspace goes to at most one window (the loser becomes Unsorted = null here; TabTracker
  *    creates its Unsorted workspace lazily).
- * Heuristic assignments are provisional (review F): a storage-only session generation is written
- * before any similarity-based assignment, the windows record gets `provisional: true`, and the
- * workspace's pre-reconciliation tabs are kept under `ws:prev:<id>` (only if none is kept yet). Nothing is deleted but
- * stale pointers.
+ * Heuristic assignments are tentative: a storage-only session generation is written
+ * before any similarity-based assignment, the windows record gets `provisional: true` (a
+ * similarity match of a new window id: "Recovery available") or `verifying: true` (a hint
+ * majority, or a same-id window whose content still matches), and the workspace's
+ * pre-reconciliation tabs are kept under `ws:prev:<id>` (only if none is kept yet). Nothing is
+ * deleted but stale pointers.
  * After a worker-context reset (browser restart) it also maintains `recovery:hint`: windows of
- * the latest session generation that no live window accounts for (PHASE3 §1).
+ * the latest session generation that no live window accounts for.
  */
 
 import type { SessionGeneration, WindowState } from "../core/model/types";
 import { KEY_PREFIX, Keys } from "../core/model/types";
 import type { LiveWindow } from "../core/ops/types";
+import { captureUrl, isBlankPageUrl, parsePlaceholderUrl } from "../core/ops/url";
 import {
   countUnmatchedSessionWindows,
   matchWindows,
   type WindowMatch,
 } from "../core/reconcile/matcher";
 import type { BgContext } from "./context";
-import { BgKeys, type RecoveryHint } from "./keys";
+import { BgKeys, type RecoveryHint, type UnsortedSweep } from "./keys";
 import { hasOwnKey } from "./own";
 import type { Repository, Workspace } from "./repository";
 
@@ -105,6 +108,8 @@ export async function reconcileWindows(
   };
   /** Heuristic assignments (hint/similarity) made here, to be marked provisional. */
   const heuristic: WindowMatch[] = [];
+  /** Live windows whose (other-epoch) record was kept because their content still matches. */
+  const sameId = new Set<number>();
 
   for (const [id, st] of [...states].sort((a, b) => a[0] - b[0])) {
     const win = live.get(id);
@@ -120,6 +125,7 @@ export async function reconcileWindows(
         owned.add(ws.meta.id);
         valid.set(id, st);
         heuristic.push(m);
+        sameId.add(id);
         continue;
       }
       removed.push(id);
@@ -167,10 +173,14 @@ export async function reconcileWindows(
       writes[Keys.window(m.windowId)] = { activeWorkspaceId: null, sessionEpoch: ctx.epoch };
       continue;
     }
+    // Only a similarity match of a new window id raises "Recovery available" (provisional); a
+    // hint majority or a same-id window whose content still matches is strong evidence: kept
+    // tentative (ws:prev, released the same way) without the banner (`verifying`).
+    const weak = m.reason === "similarity" && !sameId.has(m.windowId);
     writes[Keys.window(m.windowId)] = {
       activeWorkspaceId: ws.meta.id,
       sessionEpoch: ctx.epoch,
-      provisional: true,
+      ...(weak ? { provisional: true } : { verifying: true }),
       provisionalAt: now,
     } satisfies WindowState;
     // One-deep and written only when absent: a later heuristic assignment never overwrites
@@ -205,4 +215,99 @@ export async function reconcileWindows(
     kept: [...valid.keys()],
     removed,
   };
+}
+
+/** Workspaces active in a windows:* record or part of a pending switch (never re-assigned). */
+export async function ownedWorkspaceIds(repo: Repository): Promise<Set<string>> {
+  const owned = new Set<string>();
+  for (const st of (await repo.listWindowStates()).values()) {
+    if (st.activeWorkspaceId !== null) owned.add(st.activeWorkspaceId);
+  }
+  for (const op of await repo.listOps()) {
+    owned.add(op.to);
+    if (op.from !== null) owned.add(op.from);
+  }
+  return owned;
+}
+
+/** Non-pinned, non-blank tabs of a window (placeholders unwrapped). */
+function contentTabCount(win: LiveWindow, base: string): number {
+  let n = 0;
+  for (const t of win.tabs) {
+    if (t.pinned) continue;
+    const raw = captureUrl(t);
+    const url = parsePlaceholderUrl(raw, base)?.u ?? raw;
+    if (url.trim() !== "" && !isBlankPageUrl(url)) n++;
+  }
+  return n;
+}
+
+/**
+ * A window that appeared after init with no windows:<id> record (Chrome restored it late, or
+ * "Reopen closed window"): matched to an unowned workspace the way startup reconciliation does
+ * (placeholder hint majority first, then URL similarity), before TabTracker would give it a new
+ * Unsorted copy. A workspace active in any windows:* record or part of a pending switch is never
+ * a candidate. Similarity needs at least two content tabs (one shared URL is no evidence) and a
+ * storage-only generation first (`takeStorageGeneration`; when it fails, no similarity match).
+ * An Unsorted workspace is a similarity candidate only while the startup sweep plan lists it
+ * (an Unsorted window of the last session not yet back): an Unsorted workspace the user switched
+ * away from is no window's "own" tabs, and a new window sharing a few URLs must not take it over.
+ * A placeholder hint can match any unowned workspace.
+ * On a match, writes the tentative windows record (+ ws:prev when absent) and returns it; else
+ * null (nothing written). Caller holds window:<id> and key:ws:index (every ownership change
+ * holds key:ws:index).
+ */
+export async function matchLateWindow(
+  ctx: BgContext,
+  win: LiveWindow,
+  deps: Pick<ReconcileDeps, "takeStorageGeneration"> = {},
+): Promise<WindowState | null> {
+  const { repo, ports } = ctx;
+  if (contentTabCount(win, ctx.placeholderBase) === 0) return null;
+  const owned = await ownedWorkspaceIds(repo);
+  const candidates = (await repo.listWorkspaces()).filter((w) => !owned.has(w.meta.id));
+  if (candidates.length === 0) return null;
+  const matchOpts = {
+    placeholderBase: ctx.placeholderBase,
+    directSchemes: ctx.directSchemes,
+    ownOrigin: ctx.ownOrigin,
+  };
+  let m = matchWindows([win], candidates, matchOpts)[0];
+  const first = candidates.find((w) => w.meta.id === m?.workspaceId);
+  if (m?.reason === "similarity" && first?.meta.kind === "unsorted") {
+    const plan = await ports.session
+      .get<UnsortedSweep>(BgKeys.unsortedSweep)
+      .catch(() => undefined);
+    const planned = new Set(Array.isArray(plan?.ids) ? plan.ids : []);
+    if (!planned.has(first.meta.id)) {
+      const eligible = candidates.filter(
+        (w) => w.meta.kind !== "unsorted" || planned.has(w.meta.id),
+      );
+      m = eligible.length > 0 ? matchWindows([win], eligible, matchOpts)[0] : undefined;
+    }
+  }
+  const ws = candidates.find((w) => w.meta.id === m?.workspaceId);
+  if (!m || !ws) return null;
+  if (m.reason === "similarity") {
+    if (contentTabCount(win, ctx.placeholderBase) < 2) return null;
+    try {
+      await deps.takeStorageGeneration?.();
+    } catch (e) {
+      ctx.log.warn("[tabitat] storage generation failed; late similarity match not applied", e);
+      return null;
+    }
+  }
+  const now = ports.now();
+  const state: WindowState = {
+    activeWorkspaceId: ws.meta.id,
+    sessionEpoch: ctx.epoch,
+    ...(m.reason === "similarity" ? { provisional: true } : { verifying: true }),
+    provisionalAt: now,
+  };
+  const writes: Record<string, unknown> = { [Keys.window(win.id)]: state };
+  if (!(await repo.getWorkspacePrev(ws.meta.id))) {
+    writes[Keys.wsPrev(ws.meta.id)] = { tabs: ws.tabs, savedAt: now };
+  }
+  await repo.setMany(writes);
+  return state;
 }

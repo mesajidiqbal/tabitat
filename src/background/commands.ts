@@ -1,7 +1,7 @@
 /**
  * chrome.commands (keyboard shortcuts). UI-opening commands run synchronously inside the
  * listener, before any await, because sidePanel.open/action.openPopup need the user gesture
- * (spike S10). The others go through the CommandRouter (lanes, busy, validation).
+ * (measured on Chrome). The others go through the CommandRouter (lanes, busy, validation).
  */
 import type { CommandType, Envelope } from "../messaging/commands";
 import type { CommandTab, ShellPort, Unsubscribe } from "../platform/events";

@@ -1,7 +1,7 @@
 /**
- * In-memory fake browser for unit tests. Emulates the Chrome behaviours the spike measured:
- * - `tabs.remove([valid, stale])` removes the valid ids, then rejects "No tab with id: N." (S7);
- * - `tabs.discard` replaces the tab id and fires `tabs.onReplaced` (S11);
+ * In-memory fake browser for unit tests. Emulates the Chrome behaviours measured on Chrome:
+ * - `tabs.remove([valid, stale])` removes the valid ids, then rejects "No tab with id: N." (measured on Chrome);
+ * - `tabs.discard` replaces the tab id and fires `tabs.onReplaced` (measured on Chrome);
  * - closing the last tab of a window closes the window;
  * - storage.session survives a worker kill but not a browser restart.
  *
@@ -680,7 +680,7 @@ export class FakeBrowser {
         remove: (tabIds) =>
           gate("tabs.remove", tabIds, () => {
             // Like the chrome.ts port: one id at a time, a stale id counts as removed (raw
-            // chrome.tabs.remove rejects on it after removing the valid ones: spike S7).
+            // chrome.tabs.remove rejects on it after removing the valid ones).
             for (const id of tabIds) if (this.tabMap.has(id)) this.removeTab(id);
           }),
         update: (tabId, props) =>

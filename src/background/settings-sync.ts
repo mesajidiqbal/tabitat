@@ -1,5 +1,5 @@
 /**
- * Opt-in settings sync over storage.sync (docs/PHASE3.md §4, ARCHITECTURE §10). Only the
+ * Opt-in settings sync over storage.sync (ARCHITECTURE §10). Only the
  * `settings` item is written. Last-write-wins on `updatedAt`:
  *  - push: after every `settings.update` while `syncSettings` is on, and in `settings.syncNow`
  *    (skipped when the pull just before it made the local copy identical to the remote one);

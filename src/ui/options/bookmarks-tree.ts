@@ -1,5 +1,5 @@
 /**
- * Bookmark folder tree for the import picker (docs/PHASE3.md §6). Pure: the input is typed
+ * Bookmark folder tree for the import picker. Pure: the input is typed
  * structurally, so `chrome.bookmarks.BookmarkTreeNode[]` fits and unit tests need no chrome.
  * Only `http(s)`, `file` and `ftp` URLs are importable (`classifyUrl === "placeholder"`); the worker
  * validates again.
@@ -246,7 +246,7 @@ export interface ImportCall {
 }
 
 /**
- * The `import.bookmarks` calls for a selection (docs/PHASE3.md §6):
+ * The `import.bookmarks` calls for a selection:
  * - quick links / one workspace: one call with every selected link;
  * - one workspace per folder with ONE topmost selected folder: one `workspacePerFolder` call
  *   rooted at it (its direct subfolders become workspaces, its own links one named after it);

@@ -1,4 +1,4 @@
-/** Pure quick-link edits (docs/PHASE4.md §4 Quick links): canonical order 0..n-1. */
+/** Pure quick-link edits: canonical order 0..n-1. */
 import { isValidId } from "@/core/model/id";
 import type { QuickLink } from "@/core/model/types";
 import { LIMITS } from "@/core/model/types";

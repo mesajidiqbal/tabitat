@@ -1,6 +1,6 @@
 // biome-ignore-all lint/a11y/useSemanticElements: ARIA grid of div rows (flex rows and card layouts; no table elements)
 /**
- * Cells of a grid row (docs/PHASE5.md §2): the primary cell holds the row content and the roving
+ * Cells of a grid row: the primary cell holds the row content and the roving
  * tabindex; the actions cell holds the row's buttons. ArrowRight on the primary cell focuses the
  * first action; inside the actions cell Left/Right move between buttons (Left on the first one
  * goes back to the primary cell), Up/Down move to the neighbouring row's actions (or its primary
@@ -52,12 +52,12 @@ export function ActionsCell(p: { item: RovingItem; class?: string; children: Com
     e.stopPropagation();
   };
   // A pointer click on an action makes this row the roving tab stop (and the node the "focused
-  // node removed" repair watches), as keyboard paths through the primary cell do (C2.1).
+  // node removed" repair watches), as keyboard paths through the primary cell do.
   const onFocusIn = (e: FocusEvent) => {
     if (!(e.target as HTMLElement).closest('[role="menu"]')) p.item.onFocus();
   };
   // "Actions" is a description, not the cell's name: an open row menu renders inside the cell,
-  // and a name that leaves out its visible items fails label-content-name-mismatch (axe, C3.6).
+  // and a name that leaves out its visible items fails label-content-name-mismatch (axe).
   // The cell is named from its content (the buttons' labels).
   return (
     // biome-ignore lint/a11y/useFocusableInteractive: the buttons inside are the focus targets

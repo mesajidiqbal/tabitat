@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { SessionGeneration } from "../core/model/types";
+import type { SessionGeneration, WindowState, WorkspaceTabs } from "../core/model/types";
 import { Keys, LIMITS } from "../core/model/types";
-import { setup, stored, unwrappedUrls } from "./testing/harness";
+import { seedWorkspace, setup, stored, unwrappedUrls } from "./testing/harness";
 
 describe("SessionGuard", () => {
   it("keeps a ring of 10 generations", async () => {
@@ -50,6 +50,39 @@ describe("SessionGuard", () => {
     ]);
     expect(h.fake.urlsOf(windowId)).not.toContain("about:blank");
     expect(await h.rpc("session.restore", { generation: 99 })).toMatchObject({ code: "not_found" });
+  });
+
+  it("a restored window starts Unsorted: no late match overwrites a workspace", async () => {
+    const urls = ["https://a.example/0", "https://a.example/1", "https://a.example/2"];
+    const h = await setup({
+      windows: [urls, ["https://other.example/"]],
+      before: (f) => seedWorkspace(f, "A", urls),
+    });
+    const [w1] = h.fake.windowIds() as [number];
+    const gen = (await h.svc.sessionGuard.take({ force: true })) as number;
+    h.fake.closeWindow(w1);
+    await new Promise((r) => setTimeout(r, 0));
+    await h.svc.ready();
+    const before = stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"));
+    const { windowId } = await h.ok("session.restore", { generation: gen });
+    expect(stored<WindowState>(h.fake, Keys.window(windowId))?.activeWorkspaceId).toBeNull();
+    await h.svc.tracker.flush(windowId);
+    const st = stored<WindowState>(h.fake, Keys.window(windowId));
+    expect(st?.activeWorkspaceId).not.toBe("A");
+    expect(st?.provisional ?? st?.verifying).toBeUndefined();
+    expect(stored<WorkspaceTabs>(h.fake, Keys.wsTabs("A"))).toEqual(before);
+    h.svc.tracker.stop();
+  });
+
+  it("takeFromStorage with coalesceMs reuses a recent storage-only generation", async () => {
+    const h = await setup({
+      windows: [["https://a.example/"]],
+      before: (f) => seedWorkspace(f, "A", ["https://s.example/"]),
+    });
+    const a = await h.svc.sessionGuard.takeFromStorage({ coalesceMs: 1000 });
+    expect(await h.svc.sessionGuard.takeFromStorage({ coalesceMs: 1000 })).toBe(a);
+    h.fake.clock += 1000;
+    expect(await h.svc.sessionGuard.takeFromStorage({ coalesceMs: 1000 })).toBe((a as number) + 1);
   });
 
   it("windows.onRemoved and the session-gen alarm take generations", async () => {

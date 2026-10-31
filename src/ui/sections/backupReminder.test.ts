@@ -25,7 +25,7 @@ describe("reminderVisible", () => {
     expect(reminderVisible({ dueSince: NOW - DAY, snoozedUntil: NOW - 1 }, NOW)).toBe(true);
   });
 
-  it("is hidden when the reminder is off, whatever the record says (C-B6)", () => {
+  it("is hidden when the reminder is off, whatever the record says", () => {
     expect(reminderVisible({ dueSince: NOW - DAY }, NOW, 0)).toBe(false);
     expect(reminderVisible({ dueSince: NOW - DAY, snoozedUntil: NOW - 1 }, NOW, 0)).toBe(false);
     expect(reminderVisible({ dueSince: NOW - DAY }, NOW, 30)).toBe(true);

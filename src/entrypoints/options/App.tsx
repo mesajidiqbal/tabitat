@@ -1,5 +1,5 @@
 /**
- * Options page (docs/PHASE3.md §5): one section at a time, chosen by the URL hash
+ * Options page: one section at a time, chosen by the URL hash
  * (`options.html#suspension`). Settings are read from storage and written through the worker.
  */
 import { Suspense } from "preact/compat";

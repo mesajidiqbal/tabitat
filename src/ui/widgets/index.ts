@@ -1,7 +1,7 @@
 /**
  * Every widget card behind one module, so dashboard and side panel lazy-load one shared chunk:
  * per-card chunks make Rollup split the modules they share with the popup into many small
- * chunks, which costs more gzip than the cards save (docs/PHASE4.md §5 budgets).
+ * chunks, which costs more gzip than the cards save (see the budgets).
  */
 export { Notes } from "./Notes";
 export { Pomodoro } from "./Pomodoro";

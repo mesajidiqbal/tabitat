@@ -120,12 +120,14 @@ export const IconLink = (p?: P) =>
     p,
   );
 
-/** Simple geometric mark: a folder-like tab on a rounded square ("tab habitat"). */
+/** Brand mark: three tabs over a page on a slate rounded square. */
 export const Logo = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-    <rect x="1" y="4" width="14" height="11" rx="2.5" fill="var(--accent)" />
-    <path d="M1 6.5V3.5A1.5 1.5 0 0 1 2.5 2h4l1.5 2.5" fill="var(--accent)" />
-    <rect x="4" y="7.5" width="8" height="1.6" rx=".8" fill="var(--accent-fg)" />
-    <rect x="7.2" y="7.5" width="1.6" height="5" rx=".8" fill="var(--accent-fg)" />
+  <svg width={size} height={size} viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+    <rect x="14" y="14" width="100" height="100" rx="20" fill="#e3e5e9" />
+    <rect x="16" y="16" width="96" height="96" rx="18" fill="#5f6672" />
+    <rect x="28" y="28" width="20" height="12" rx="3" fill="#a7abb1" />
+    <rect x="54" y="28" width="20" height="12" rx="3" fill="#ffffff" />
+    <rect x="80" y="28" width="20" height="12" rx="3" fill="#a7abb1" />
+    <rect x="28" y="48" width="72" height="52" rx="8" fill="#ffffff" />
   </svg>
 );

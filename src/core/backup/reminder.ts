@@ -1,5 +1,5 @@
 /**
- * Backup reminder decision (docs/PHASE4.md §1, §3). Pure: the worker reads `meta`, `settings`
+ * Backup reminder decision. Pure: the worker reads `meta`, `settings`
  * and the `backup:reminder` record, asks what to do, and applies it.
  *
  * Due when `now - (meta.lastBackupAt ?? meta.installedAt) > backupReminderDays` days. While

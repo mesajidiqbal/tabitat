@@ -10,7 +10,10 @@ export function ErrorBanner() {
   if (!err) return null;
   return (
     <p class={c.error} role="alert">
-      <span title={err.detail || undefined}>{err.text}</span>
+      <span class={c.errorText} title={err.detail || undefined}>
+        <span>{err.text}</span>
+        {err.detail && err.detail !== err.text && <small>{err.detail}</small>}
+      </span>
       <IconButton
         label={t("dismiss")}
         icon={<IconClose size={14} />}

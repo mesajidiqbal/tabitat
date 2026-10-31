@@ -8,15 +8,15 @@
  * cards and the menu opens with Shift+F10 / ContextMenu (or a click on its button). Finishing or
  * cancelling a rename with Enter / Escape returns focus to the primary cell.
  */
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type { WorkspaceMeta } from "@/core/model/types";
 import { plural, t } from "@/i18n";
 import { send } from "@/messaging/client";
-import { attempt, deleteWorkspace, switchTo } from "../actions";
+import { attempt, deleteWorkspace, moveWorkspace, switchTo } from "../actions";
 import { relTime, unsortedDetail } from "../format";
 import type { RovingItem } from "../hooks/useRoving";
 import { IconMore } from "../icons";
-import { store } from "../store";
+import { canMove, store } from "../store";
 import { moveTabToWorkspace, TAB_DRAG_TYPE } from "../tabActions";
 import { colorVar } from "../theme";
 import { ColorSwatches } from "./ColorSwatches";
@@ -41,6 +41,8 @@ export interface WorkspaceRowProps {
   card?: boolean;
   /** Accepts a dragged tab row (popup and side panel lists): drop = move the tab into it. */
   dropTab?: boolean;
+  /** Ids of the card group this card is in: Move up / down steps within it (dashboard). */
+  peers?: readonly string[];
 }
 
 const draggingTab = (e: DragEvent) => e.dataTransfer?.types.includes(TAB_DRAG_TYPE) === true;
@@ -52,7 +54,7 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
   const menuBtn = useRef<HTMLButtonElement | null>(null);
   const cell = useRef<HTMLDivElement | null>(null);
   const unsorted = meta.kind === "unsorted";
-  // An Unsorted workspace is named by where it lives: this window, another one, or none (C5.4).
+  // An Unsorted workspace is named by where it lives: this window, another one, or none.
   const name = !unsorted
     ? meta.name
     : p.active
@@ -63,6 +65,25 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
   const update = (patch: { name?: string; color?: WorkspaceMeta["color"] }) =>
     attempt(() => send("workspace.update", { id: meta.id, patch, expectedRev: meta.rev }));
   // The Unsorted workspace of a live window is that window's own tabs: not deletable while open.
+  const move = unsorted ? { up: false, down: false } : canMove(meta.id, p.peers);
+  /**
+   * Move up / down re-orders the rows: the focused row's node moves and the browser drops its
+   * focus to the body. The row position at the move is kept until the row
+   * renders at its new place, then its primary cell takes focus back (when nothing else did).
+   */
+  const movedFrom = useRef<number | undefined | null>(null);
+  useEffect(() => {
+    if (movedFrom.current === null || movedFrom.current === p.rowIndex) return;
+    movedFrom.current = null;
+    const ae = document.activeElement;
+    if (ae === null || ae === document.body || !ae.isConnected) cell.current?.focus();
+  });
+  const moveBy = (dir: -1 | 1) => {
+    movedFrom.current = p.rowIndex;
+    void moveWorkspace(meta.id, dir, p.peers).then((ok) => {
+      if (!ok) movedFrom.current = null;
+    });
+  };
   const deletable = !(unsorted && (p.active || p.elsewhere));
   const open = () => !p.disabled && !renaming && void switchTo(meta.id);
   /** Ends the rename; focus goes back to the primary cell if it is still on the input. */
@@ -138,7 +159,7 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
   const preview = p.card && unsorted && !p.active;
   const details = [preview ? unsortedDetail(store.wsTabs.value[meta.id]?.tabs, count) : count];
   if (p.savedAt) details.push(relTime(p.savedAt));
-  // Cards state where the workspace is first (C2.8): "Current" / "Other window".
+  // Cards state where the workspace is first: "Current" / "Other window".
   if (p.card && p.active) details.unshift(t("wsStatusCurrent"));
   else if (p.card && p.elsewhere) details.unshift(t("wsStatusOtherWindow"));
   /** A card with no tabs (not this window's) is dimmed; its text keeps full contrast. */
@@ -199,7 +220,7 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
                 const input = e.currentTarget;
                 const v = input.value.trim();
                 // Enter / Escape hand focus back to the row (the input unmounts); a blur to
-                // elsewhere just ends the rename (C2.2).
+                // elsewhere just ends the rename.
                 if (e.key === "Enter" && v) void update({ name: v }).then(() => endRename(input));
                 if (e.key === "Escape") endRename(input);
               }}
@@ -243,6 +264,16 @@ export function WorkspaceRow(p: WorkspaceRowProps) {
               hint: <Kbd>F2</Kbd>,
               disabled: p.disabled,
               onSelect: () => setRenaming(true),
+            },
+            {
+              label: t("moveUp"),
+              disabled: p.disabled || !move.up,
+              onSelect: () => moveBy(-1),
+            },
+            {
+              label: t("moveDown"),
+              disabled: p.disabled || !move.down,
+              onSelect: () => moveBy(1),
             },
             ...(deletable
               ? [

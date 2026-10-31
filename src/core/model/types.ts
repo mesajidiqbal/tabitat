@@ -78,14 +78,25 @@ export interface WindowState {
    */
   sessionEpoch: string;
   /**
-   * Set by startup reconciliation when the window was matched to its workspace heuristically
-   * (placeholder hint or URL similarity). While set, the workspace's pre-reconciliation tabs are
-   * kept under `ws:prev:<id>`. Cleared by the first user-initiated switch or after
-   * PROVISIONAL_MS of tracking.
+   * Set when the window was matched to its workspace by URL similarity (startup reconciliation,
+   * or a window restored later: TabTracker). Drives the "Recovery available" banner. While set,
+   * the workspace's pre-reconciliation tabs are kept under `ws:prev:<id>`. Cleared by the first
+   * user-initiated switch or after PROVISIONAL_MS.
    */
   provisional?: boolean;
-  /** When `provisional` was set (ms epoch). */
+  /**
+   * Like `provisional` (ws:prev kept, released the same way) for a strong match: a placeholder
+   * `w=` hint majority, or a same-id window whose content still matches its workspace after a
+   * context reset. Raises no recovery banner.
+   */
+  verifying?: boolean;
+  /** When `provisional` / `verifying` was set (ms epoch). */
   provisionalAt?: number;
+}
+
+/** The window's workspace association is still tentative (`provisional` or `verifying`). */
+export function isTentative(st: WindowState | null | undefined): boolean {
+  return st?.provisional === true || st?.verifying === true;
 }
 
 export type SwitchStage = "snapshot" | "opening" | "activating" | "closing" | "done";
@@ -201,10 +212,10 @@ export interface Settings {
   syncSettings: boolean;
   /** Max tabs restored by one switch; the rest are listed as skipped. */
   restoreLimit: number;
-  /** Backup reminder cadence in days; 0 = off (Phase 4). */
+  /** Backup reminder cadence in days; 0 = off. */
   backupReminderDays: number;
   rev: number;
-  /** Set by the worker on every update; last-write-wins key for settings sync (Phase 3). */
+  /** Set by the worker on every update; last-write-wins key for settings sync. */
   updatedAt?: number;
 }
 
@@ -221,9 +232,9 @@ export interface Meta {
   schemaVersion: number;
   installedAt: number;
   flavor: Flavor;
-  /** Last JSON/HTML backup produced through a worker command (Phase 4 reminder). */
+  /** Last JSON/HTML backup produced through a worker command. */
   lastBackupAt?: number;
-  /** Set when the onboarding tour was completed or dismissed (Phase 5). */
+  /** Set when the onboarding tour was completed or dismissed. */
   onboardedAt?: number;
 }
 
@@ -285,7 +296,6 @@ export const LIMITS = {
   sessionGenerations: 10,
   trashRetentionMs: 30 * 24 * 60 * 60 * 1000,
   restoreChunk: 10,
-  /** Phase 3 (docs/PHASE3.md). */
   quickLinks: 100,
   linksPerWorkspace: 200,
   importEntries: 2000,

@@ -2,7 +2,7 @@
 
 Everything the Web Store developer dashboard asks for, ready to paste. Policy answers follow
 `docs/ARCHITECTURE.md` §4 (manifest) and §10 (privacy and security). Submission itself is a
-manual step taken by the maintainer (docs/PHASE5.md §8); nothing here uploads anything.
+manual step taken by the maintainer; nothing here uploads anything.
 
 Screenshots and promo tiles are generated, not hand-made: `npm run build && npm run assets`
 rewrites `store/screenshots/*.png`, `store/promo-440x280.png` and `store/promo-1400x560.png`
@@ -13,7 +13,7 @@ from the demo dataset in `tests/assets/demo-data.json` (no network; see
 
 | Field | Value |
 | --- | --- |
-| Name | Tabitat (the New Tab listing: Tabitat New Tab) |
+| Name | Tabitat |
 | Category | Productivity |
 | Language | English (en) |
 | Homepage URL | `https://github.com/mesajidiqbal/tabitat` (the `REPO_URL` in `src/ui/options/about.ts`, also the manifest `homepage_url`) |
@@ -41,9 +41,6 @@ from the demo dataset in `tests/assets/demo-data.json` (no network; see
 >
 > Good to know: a switch closes tabs, so in-page state such as scroll position or an unsent form
 > is not kept. Pinned tabs stay with their window.
->
-> Tabitat New Tab is the same extension with the dashboard as your new tab page. Install only
-> one of the two.
 
 **Graphic assets:**
 
@@ -108,7 +105,7 @@ and Google's current questionnaire wording before submitting.
 
 ## Uploading (manual)
 
-Build and zip both flavors (the release workflow does this on a `v*` tag), then upload with
+Build and zip (the release workflow does this on a `v*` tag), then upload with
 [`chrome-webstore-upload-cli`](https://github.com/fregante/chrome-webstore-upload-cli), using
 OAuth credentials kept outside the repository:
 
@@ -118,6 +115,3 @@ npx chrome-webstore-upload-cli upload --source tabitat-1.0.0.zip --extension-id 
 # after reviewing the draft in the dashboard:
 npx chrome-webstore-upload-cli publish --extension-id "$EXTENSION_ID"
 ```
-
-The New Tab flavor is a separate listing with its own extension id: repeat with
-`tabitat-newtab-1.0.0.zip`.

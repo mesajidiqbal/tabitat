@@ -1,5 +1,5 @@
 /**
- * Unsaved note drafts by scope (docs/PHASE4.md §4 Notes; review C-B1). Module-level, so a draft
+ * Unsaved note drafts by scope. Module-level, so a draft
  * outlives the editor (scope switch, section collapse, widget toggled off), and mirrored to
  * sessionStorage (`tabitat:noteDraft:<scope>`, per-viewer state) so a reload restores it. A
  * conflicted draft keeps its flag: the "Changed elsewhere" notice comes back with it.
@@ -12,6 +12,8 @@ export interface NoteDraft {
   baseRev: number;
   /** A save hit a conflict: waits for Reload / Keep mine. */
   conflict: boolean;
+  /** `meta.installedAt` when the draft was started: a draft from before an erase is dropped. */
+  installedAt?: number;
 }
 
 const drafts = new Map<Scope, NoteDraft>();
@@ -22,10 +24,13 @@ function parse(raw: string | null): NoteDraft | null {
   try {
     const v: unknown = JSON.parse(raw);
     if (typeof v !== "object" || v === null) return null;
-    const { content, baseRev, conflict } = v as Record<string, unknown>;
+    const { content, baseRev, conflict, installedAt } = v as Record<string, unknown>;
     if (typeof content !== "string" || typeof conflict !== "boolean") return null;
     if (typeof baseRev !== "number" || !Number.isInteger(baseRev) || baseRev < 0) return null;
-    return { content, baseRev, conflict };
+    const d: NoteDraft = { content, baseRev, conflict };
+    if (typeof installedAt === "number" && Number.isFinite(installedAt))
+      d.installedAt = installedAt;
+    return d;
   } catch {
     return null;
   }
@@ -57,7 +62,10 @@ export function setNoteDraft(scope: Scope, draft: NoteDraft | null): void {
   }
 }
 
-/** Tests: forget every draft (`memoryOnly` keeps sessionStorage, like a page reload). */
+/**
+ * Forgets every draft ("Erase all data"; tests). `memoryOnly` keeps sessionStorage, like a page
+ * reload (tests).
+ */
 export function resetNoteDrafts(memoryOnly = false): void {
   drafts.clear();
   if (memoryOnly) return;

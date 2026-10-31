@@ -12,7 +12,7 @@
   z-index: 2;
   border-bottom: 1px solid var(--border);
 }
-/* Sentence case as written (C3.P3): 12 px semibold; accessible names unchanged. */
+/* Sentence case as written: 12 px semibold; accessible names unchanged. */
 .title {
   display: flex;
   align-items: center;

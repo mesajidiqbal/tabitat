@@ -10,6 +10,7 @@
  *     it (revision-aware); after two failed replays it moves to `import:failed`
  *  4. op journal replay: canResume => resume, else abandon to `recovery:pending` (nothing deleted)
  *  5. window reconciliation (windows:* records, sessionEpoch; `recovery:hint` after a restart)
+ *  5a. after a context reset: plan the sweep of unclaimed Unsorted workspaces (post-grace)
  *  5b. settings sync pull (best-effort; a newer remote copy is applied before alarm repair)
  *  6. alarm repair; backup reminder evaluated once
  *  7. flush windows left dirty by a killed worker
@@ -27,6 +28,7 @@ import type { WindowMatch } from "../core/reconcile/matcher";
 import type { BackupService } from "./backup";
 import { evaluateBackupReminder } from "./backup-reminder";
 import type { BgContext } from "./context";
+import { POMODORO_ALARM } from "./pomodoro";
 import { reconcileWindows } from "./reconciler";
 import type { SessionGuard } from "./session-guard";
 import type { SettingsSync } from "./settings-sync";
@@ -79,35 +81,44 @@ export class ReadyBarrier {
    * call. Resolves when the attempt succeeded, rejects with its error otherwise.
    */
   run(fn: () => Promise<unknown>): Promise<void> {
-    if (!this.running && (!this.started || this.isDegraded)) {
-      const retry = this.started;
-      this.started = true;
-      this.running = true;
-      const done = fn().then(
-        (): ReadyState => ({ degraded: false }),
-        (e: unknown): ReadyState => ({ degraded: true, error: message(e), cause: e }),
-      );
-      const settled = done.then((st) => {
-        this.running = false;
-        this.last = st;
-        this.resolveFirst(st);
-        return st;
-      });
-      if (retry) this.current = settled;
-    }
+    if (!this.running && (!this.started || this.isDegraded)) this.attempt(fn);
+    return this.outcome();
+  }
+
+  /**
+   * Runs `fn` as a new init attempt even though the last one succeeded (`data.eraseAll` re-runs
+   * init over the emptied storage). Waiters of `ready()` wait for it; a failure leaves the worker
+   * degraded, so the next message / alarm retries init the normal way. Rejects when it fails, or
+   * at once when an attempt is already running.
+   */
+  rerun(fn: () => Promise<unknown>): Promise<void> {
+    if (this.running) return Promise.reject(new Error("init is already running"));
+    this.attempt(fn);
+    return this.outcome();
+  }
+
+  private attempt(fn: () => Promise<unknown>): void {
+    const retry = this.started;
+    this.started = true;
+    this.running = true;
+    const done = fn().then(
+      (): ReadyState => ({ degraded: false }),
+      (e: unknown): ReadyState => ({ degraded: true, error: message(e), cause: e }),
+    );
+    const settled = done.then((st) => {
+      this.running = false;
+      this.last = st;
+      this.resolveFirst(st);
+      return st;
+    });
+    if (retry) this.current = settled;
+  }
+
+  private outcome(): Promise<void> {
     return this.current.then((st) => {
       if (st.degraded) throw st.cause;
     });
   }
-}
-
-// Default barrier for code that is not handed a Services object.
-const defaultBarrier = new ReadyBarrier();
-export function ready(): Promise<ReadyState> {
-  return defaultBarrier.ready();
-}
-export function markReady(): void {
-  defaultBarrier.run(async () => {});
 }
 
 export const ALARMS = {
@@ -138,9 +149,22 @@ export async function repairAlarms(
   const created: string[] = [];
   for (const [name, period] of expected) {
     if (have.has(name) && !recreate.includes(name)) continue;
-    // Never below 30 s (spike S5: only packaged installs clamp).
+    // Never below 30 s (measured on Chrome: only packaged installs clamp).
     await ctx.ports.alarms.create(name, { periodInMinutes: period, delayInMinutes: period });
     created.push(name);
+  }
+  // The pomodoro alarm is one-shot (armed at each phase end): a running timer whose alarm Chrome
+  // dropped (update / restart) is re-armed at endsAt. An overdue endsAt fires at once; the
+  // alarm handler completes overdue phases.
+  if (!have.has(POMODORO_ALARM)) {
+    const timer = await ctx.repo.getPomodoro().catch((e: unknown) => {
+      ctx.log.warn("[tabitat] pomodoro state unreadable; alarm not repaired", e);
+      return null;
+    });
+    if (timer) {
+      await ctx.ports.alarms.create(POMODORO_ALARM, { when: timer.endsAt });
+      created.push(POMODORO_ALARM);
+    }
   }
   if (!settings.suspend.enabled && have.has(ALARMS.suspendScan)) {
     await ctx.ports.alarms.clear(ALARMS.suspendScan);
@@ -159,6 +183,12 @@ export interface InitDeps {
   backup: BackupService;
   flavor: Flavor;
   settingsSync?: SettingsSync;
+  /**
+   * The caller already holds the global lane (`data.eraseAll`): the steps that normally take
+   * window lanes (closed-while-away snapshots, dirty flushes) run un-laned, since enqueueing on a
+   * lane behind the caller's own task would never start (lanes.ts rule).
+   */
+  holdsGlobalLane?: boolean;
 }
 
 export interface InitReport {
@@ -183,6 +213,7 @@ export interface InitReport {
 export async function runInit(d: InitDeps): Promise<InitReport> {
   const { ctx, engine, tracker } = d;
   const { ports, repo } = ctx;
+  const unlaned = d.holdsGlobalLane === true;
   const report: InitReport = {
     epoch: "",
     contextReset: false,
@@ -252,7 +283,9 @@ export async function runInit(d: InitDeps): Promise<InitReport> {
     // Windows that closed while no worker was alive: save their last-known contents first
     // (reconciliation below drops their windows:* records).
     const live = new Set(windows.map((w) => w.id));
-    for (const id of await tracker.closedWhileAway(live)) await tracker.handleWindowRemoved(id);
+    for (const id of await tracker.closedWhileAway(live)) {
+      await tracker.handleWindowRemoved(id, { unlaned });
+    }
     await tracker.adoptSessionCache(windows);
     tracker.seed(windows);
     report.matches = (
@@ -262,6 +295,14 @@ export async function runInit(d: InitDeps): Promise<InitReport> {
       })
     ).matches;
   });
+
+  // 5a. after a context reset: Unsorted workspaces no window claimed are trashed after a grace
+  //     period unless a late-restored window claims them (session-generation alarm)
+  if (report.contextReset) {
+    await step("unsortedSweep", async () => {
+      await tracker.planUnsortedSweep();
+    });
+  }
 
   // 5b. settings sync (best-effort: never blocks startup)
   if (d.settingsSync) {
@@ -287,7 +328,7 @@ export async function runInit(d: InitDeps): Promise<InitReport> {
       .map((k) => Number(k.slice(KEY_PREFIX.dirty.length)))
       .filter((id) => live.has(id));
     for (const id of ids) {
-      await tracker.flush(id);
+      await tracker.flush(id, { unlaned });
       report.flushed.push(id);
     }
   });

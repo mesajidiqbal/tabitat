@@ -1,5 +1,5 @@
 /**
- * Dashboard (docs/PHASE4.md §4; also the new-tab page of the newtab flavor): one top bar (clock,
+ * Dashboard: one top bar (clock,
  * search, ⚙ Customize), the backup reminder banner, widget cards in settings.dashboard.widgets
  * order. Widgets are code-split (lazy + Suspense with per-widget skeletons of the cards'
  * min-heights); the wallpaper image is loaded after first paint and reloaded whenever the

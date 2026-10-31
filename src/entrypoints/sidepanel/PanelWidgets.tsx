@@ -1,5 +1,5 @@
 /**
- * Side panel widget sections (docs/PHASE4.md §4): collapsible Todos, Notes and Pomodoro below
+ * Side panel widget sections: collapsible Todos, Notes and Pomodoro below
  * Recently closed, using the dashboard widgets' compact variant (code-split, loaded on expand).
  * Which sections are open is per-viewer UI state in localStorage (may be unavailable).
  */

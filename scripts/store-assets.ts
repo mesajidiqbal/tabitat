@@ -1,5 +1,5 @@
 /**
- * Chrome Web Store assets (docs/PHASE5.md §4): `npm run assets` (after `npm run build`).
+ * Chrome Web Store assets: `npm run assets` (after `npm run build`).
  * Launches installed Chrome with the built extension (tests/support/extension.ts), seeds the
  * demo dataset (tests/assets/demo-data.json) through the worker's own import command, and
  * captures popup, side panel, dashboard and options in light and dark into store/screenshots/,

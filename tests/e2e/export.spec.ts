@@ -1,5 +1,5 @@
 /**
- * Phase 4 export e2e (installed Chrome, built extension): HTML export from the recovery page and
+ * Export e2e (installed Chrome, built extension): HTML export from the recovery page and
  * the per-generation sessions export. Records are seeded straight into storage.local from the
  * worker (the UI only reads storage); the export itself runs in the worker.
  */
@@ -130,7 +130,7 @@ test("sessions page: each snapshot has its own Export HTML button", async () => 
   await expect(
     gen.getByRole("button", { name: /^Export HTML of the snapshot from / }),
   ).toBeVisible();
-  // The Phase 3 per-page "Export backup" moved to the backup card.
+  // The per-page "Export backup" moved to the backup card.
   await expect(
     page.getByRole("region", { name: "Session snapshots" }).getByRole("button", {
       name: "Export backup",

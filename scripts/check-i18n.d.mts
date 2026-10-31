@@ -8,6 +8,7 @@ export interface CheckOptions {
   defaultLocale?: string;
   sources?: string[];
   families?: Family[];
+  workerKeys?: string[];
 }
 export interface Missing {
   key: string;
@@ -43,6 +44,7 @@ export interface ScanResult {
   msgRefs: Array<{ key: string; file: string; line: number }>;
 }
 export const DYNAMIC_FAMILIES: Family[];
+export const WORKER_USED_KEYS: string[];
 export const DEFAULT_OPTIONS: Required<CheckOptions>;
 export function tokenize(src: string): Array<{ type: string; value?: string; start?: number }>;
 export function scanSource(src: string, file: string): ScanResult;

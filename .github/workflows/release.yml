@@ -1,5 +1,5 @@
-# Tag-driven release (docs/RELEASE.md). Pushing a tag like v1.0.0 verifies the tree, builds both
-# flavors, names the zips tabitat-<version>.zip and tabitat-newtab-<version>.zip, and creates a
+# Tag-driven release (docs/RELEASE.md). Pushing a tag like v1.0.0 verifies the tree, builds,
+# names the zip tabitat-<version>.zip, and creates a
 # GitHub release whose body is the matching section of CHANGELOG.md. There is no Chrome Web Store
 # upload here; that stays a manual step (store/README.md).
 name: Release
@@ -53,49 +53,41 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
-      - run: npm run build:newtab
-      # Zip first: `wxt zip` rebuilds, so budgets must measure the build the zips contain.
+      # Zip first: `wxt zip` rebuilds, so budgets must measure the build the zip contains.
       - run: npm run zip
-      - run: npm run zip:newtab
       - run: npm run budgets
 
-      # `wxt zip` writes .output/tabitat-<version>-chrome.zip and
-      # .output-newtab/tabitat-<version>-chrome.zip: same name, different folders. Rename them.
-      - name: Name the zips
+      # `wxt zip` writes .output/tabitat-<version>-chrome.zip. Rename it.
+      - name: Name the zip
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           mkdir release-assets
           cp ".output/tabitat-${VERSION}-chrome.zip" "release-assets/tabitat-${VERSION}.zip"
-          cp ".output-newtab/tabitat-${VERSION}-chrome.zip" "release-assets/tabitat-newtab-${VERSION}.zip"
           ls -l release-assets
 
-      - name: Verify packaged manifests
+      - name: Verify packaged manifest
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          for flavor in standard newtab; do
-            if [ "$flavor" = standard ]; then ZIP="release-assets/tabitat-${VERSION}.zip"; else ZIP="release-assets/tabitat-newtab-${VERSION}.zip"; fi
-            DIR="$(mktemp -d)"
-            unzip -q "$ZIP" -d "$DIR"
-            FLAVOR="$flavor" DIR="$DIR" node -e '
-              const fs = require("fs");
-              const { FLAVOR, DIR, VERSION } = process.env;
-              const fail = (m) => { console.log("::error::" + FLAVOR + " zip: " + m); process.exitCode = 1; };
-              const m = JSON.parse(fs.readFileSync(DIR + "/manifest.json", "utf8"));
-              if (m.manifest_version !== 3) fail("manifest_version is " + m.manifest_version + ", expected 3");
-              if (m.version !== VERSION) fail("version " + m.version + " does not match tag version " + VERSION);
-              const name = FLAVOR === "newtab" ? "__MSG_appNameNewTab__" : "__MSG_appName__";
-              if (m.name !== name) fail("name is " + m.name + ", expected " + name);
-              const nt = m.chrome_url_overrides && m.chrome_url_overrides.newtab;
-              if (FLAVOR === "newtab" && nt !== "dashboard.html") fail("chrome_url_overrides.newtab is " + nt + ", expected dashboard.html");
-              if (FLAVOR !== "newtab" && m.chrome_url_overrides !== undefined) fail("standard zip must not override the new tab page");
-              if ((m.permissions || []).includes("sessions")) fail("permissions still include sessions");
-              if (!fs.existsSync(DIR + "/_locales/en/messages.json")) fail("_locales/en/messages.json is missing");
-            '
-          done
+          ZIP="release-assets/tabitat-${VERSION}.zip"
+          DIR="$(mktemp -d)"
+          unzip -q "$ZIP" -d "$DIR"
+          DIR="$DIR" node -e '
+            const fs = require("fs");
+            const { DIR, VERSION } = process.env;
+            const fail = (m) => { console.log("::error::zip: " + m); process.exitCode = 1; };
+            const m = JSON.parse(fs.readFileSync(DIR + "/manifest.json", "utf8"));
+            if (m.manifest_version !== 3) fail("manifest_version is " + m.manifest_version + ", expected 3");
+            if (m.version !== VERSION) fail("version " + m.version + " does not match tag version " + VERSION);
+            if (m.name !== "__MSG_appName__") fail("name is " + m.name + ", expected __MSG_appName__");
+            const nt = m.chrome_url_overrides && m.chrome_url_overrides.newtab;
+            if (nt !== "dashboard.html") fail("chrome_url_overrides.newtab is " + nt + ", expected dashboard.html");
+            if ((m.permissions || []).includes("sessions")) fail("permissions still include sessions");
+            if (!fs.existsSync(DIR + "/_locales/en/messages.json")) fail("_locales/en/messages.json is missing");
+          '
 
       # Body = the "## [<version>]" section of CHANGELOG.md, up to the next "## [" heading or the
       # link definitions at the bottom of the file. Fails when the section is missing or empty.
@@ -123,4 +115,3 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-assets/tabitat-${{ steps.version.outputs.version }}.zip
-            release-assets/tabitat-newtab-${{ steps.version.outputs.version }}.zip

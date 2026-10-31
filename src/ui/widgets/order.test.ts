@@ -52,7 +52,7 @@ describe("widget order helpers", () => {
     expect(moveWidget(["clock"], "notes", 1)).toEqual(["clock"]);
   });
 
-  it("customizeGroups: top row as fixed toggles, cards enabled-first (C-U2)", () => {
+  it("customizeGroups: top row as fixed toggles, cards enabled-first", () => {
     const g = customizeGroups(["notes", "search", "todos"]);
     expect(g.top).toEqual([
       { id: "clock", on: false },

@@ -19,7 +19,7 @@ export interface TodoRowProps {
   item: RovingItem;
   /** Id of the keyboard hint the checkbox points at. */
   hintId?: string;
-  /** Sets done to the value chosen at click time (C-B3). */
+  /** Sets done to the value chosen at click time. */
   onToggle: (done: boolean) => void;
   onEdit: (text: string) => void;
   onDelete: () => void;
@@ -112,7 +112,7 @@ export function TodoRow(p: TodoRowProps) {
           }}
           onKeyDown={(e) => {
             e.stopPropagation();
-            // IME: Enter / Escape that confirm or cancel a composition are not ours (C-B8).
+            // IME: Enter / Escape that confirm or cancel a composition are not ours.
             if (e.isComposing) return;
             if (e.key === "Enter") commit(e.currentTarget.value);
             else if (e.key !== "Escape") return;

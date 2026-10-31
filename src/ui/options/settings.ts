@@ -56,7 +56,7 @@ export function parseSettingsLoose(raw: unknown): Settings {
   return out;
 }
 
-/** Allowed ranges of the numeric controls (docs/PHASE3.md §5). */
+/** Allowed ranges of the numeric controls. */
 export const RANGES = {
   restoreLimit: { min: 10, max: 500, step: 1 },
   backupReminderDays: { min: 7, max: 365, step: 1, off: 0 },

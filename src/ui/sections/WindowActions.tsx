@@ -30,7 +30,7 @@ export function WindowActions() {
         <IconSleep size={14} />
         {t("suspendOthers")}
       </button>
-      {/* Only when there is something to close (C3.P4): no dead "Close 0 dupes" button. */}
+      {/* Only when there is something to close: no dead "Close 0 dupes" button. */}
       {dupes > 0 && (
         <button type="button" class={c.btn} disabled={disabled} onClick={() => void close()}>
           <IconDupes size={14} />

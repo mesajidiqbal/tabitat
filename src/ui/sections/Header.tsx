@@ -1,7 +1,7 @@
 /**
  * Header: active workspace (dot + name) with a ▾ menu taking the free width, then
  * surface-specific icon buttons. The popup has no search button: its search box sits right below
- * and `/` focuses it (C3.P1).
+ * and `/` focuses it.
  */
 
 import type { WorkspaceMeta } from "@/core/model/types";

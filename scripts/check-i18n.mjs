@@ -1,4 +1,4 @@
-// i18n readiness gate (docs/PHASE5.md §3, docs/I18N.md). Compares public/_locales/<lang>/
+// i18n readiness gate (docs/I18N.md). Compares public/_locales/<lang>/
 // messages.json with the source tree and fails on:
 //   - unused keys: a message no source references;
 //   - missing keys: `t("x")` / `plural(n, "a", "b")` / `getMessage("x")` / `__MSG_x__` with no
@@ -35,6 +35,12 @@ export const DYNAMIC_FAMILIES = [
   },
 ];
 
+/**
+ * Keys the service worker reads through `chrome.i18n` with a hard-coded English fallback (built
+ * from a runtime value, so a static scan cannot be relied on). Counted as used.
+ */
+export const WORKER_USED_KEYS = ["unsortedWindowName", "closedWindowName"];
+
 /** Functions whose key argument(s) are message keys, and where substitutions go. */
 const CALLEES = {
   t: { keys: [0], subs: 1 },
@@ -50,6 +56,7 @@ export const DEFAULT_OPTIONS = {
   defaultLocale: "en",
   sources: ["src", "wxt.config.ts"],
   families: DYNAMIC_FAMILIES,
+  workerKeys: WORKER_USED_KEYS,
 };
 
 const CODE_EXT = /\.(ts|tsx|mts|js|mjs)$/;
@@ -411,6 +418,7 @@ export function checkI18n(root, options = {}) {
   }
   // Key literals.
   for (const k of keys) if (looksLikeKey(k) && literals.has(k)) used.add(k);
+  for (const k of opts.workerKeys ?? []) if (keySet.has(k)) used.add(k);
   // Dynamic families.
   const families = opts.families.map((f) => ({
     ...f,

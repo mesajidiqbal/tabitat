@@ -23,7 +23,7 @@ import { removeImage, replaceImage } from "./wallpaper-db";
 
 const set = (wallpaper: Wallpaper) => updateSettings((cur) => dashboardPatch(cur, { wallpaper }));
 
-/** The file decodes as an image (MIME and size alone accept corrupt data; review C-U4). */
+/** The file decodes as an image (MIME and size alone accept corrupt data). */
 async function decodes(file: Blob): Promise<boolean> {
   try {
     const bitmap = await createImageBitmap(file);

@@ -13,7 +13,7 @@ describe("FakeBrowser fidelity", () => {
     expect(isNoTabError(new Error("No tab with id: 5."))).toBe(true);
   });
 
-  it("discard replaces the tab id and fires onReplaced (spike S11)", async () => {
+  it("discard replaces the tab id and fires onReplaced (measured on Chrome)", async () => {
     const fake = new FakeBrowser();
     const w = fake.addWindow(["https://a.example/", "https://b.example/"]);
     const ports = fake.ports();
@@ -103,7 +103,7 @@ describe("FakeBrowser fidelity", () => {
   });
 });
 
-describe("FakeBrowser fidelity — review §3 divergences", () => {
+describe("FakeBrowser fidelity — divergences", () => {
   it("failAfterEffect: the browser performs the call, the worker never gets the result", async () => {
     const fake = new FakeBrowser();
     const w = fake.addWindow(["https://a.example/"]);

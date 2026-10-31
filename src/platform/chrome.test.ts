@@ -18,7 +18,7 @@ const raw = (over: Partial<chrome.tabs.Tab>): chrome.tabs.Tab =>
     ...over,
   }) as chrome.tabs.Tab;
 
-describe("toLiveTab (pending navigations, review bug 3)", () => {
+describe("toLiveTab (pending navigations)", () => {
   it("a new tab with an empty committed url uses its pendingUrl", () => {
     const t = toLiveTab(raw({ url: "", pendingUrl: "https://slow.example/", status: "loading" }));
     expect(t?.url).toBe("https://slow.example/");

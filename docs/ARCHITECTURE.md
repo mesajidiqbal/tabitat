@@ -1,8 +1,6 @@
 # Tabitat — Architecture, Design & Tech Stack
 
-Status: **v1 (finalized after Codex + Gemini review)** — 2026-10-30.
-Review history: `docs/reviews/phase0-*.md`, decisions in
-`docs/reviews/phase0-triage.md`, ADRs in `docs/adr/`.
+Status: **v1** (2026-10-30). Decisions are recorded in `docs/adr/`.
 
 ## 1. Vision
 
@@ -55,8 +53,7 @@ Workona-derived
 Manganum-derived
 - **Side panel** (`chrome.sidePanel`): workspaces, tab list, search,
   todos, notes, pomodoro. Persists across tabs natively.
-- **Dashboard** (extension page; also the new-tab page in the
-  "Tabitat New Tab" build flavor, ADR-004): clock/greeting, search box
+- **Dashboard** (extension page; also the new-tab page, ADR-004): clock/greeting, search box
   (`chrome.search`), quick links grid, workspace switcher, todos, notes,
   pomodoro, theme/wallpaper (color/gradient; optional local image in
   IndexedDB), widget toggles.
@@ -94,7 +91,7 @@ switch (they belong to the window, not the workspace).
 | Testing | Vitest + `wxt/testing/fake-browser`; Playwright (persistent context, built extension) for E2E; failure-injection harness around every destructive op | Core is pure; recovery is tested, not assumed. |
 | Lint/format/types | **Biome** + `tsc --noEmit` | One fast tool + the compiler. |
 | Package manager | npm, lockfile committed | Available everywhere. |
-| CI/CD | GitHub Actions: lint → typecheck → unit → build (both flavors) → size check → E2E smoke → zip artifacts; tag → GitHub Release | Reproducible. |
+| CI/CD | GitHub Actions: lint → typecheck → unit → build → size check → E2E smoke → zip artifacts; tag → GitHub Release | Reproducible. |
 | Versioning | SemVer, Conventional Commits, CHANGELOG | |
 
 ## 4. Manifest (MV3)
@@ -112,7 +109,7 @@ switch (they belong to the window, not the workspace).
   "action": { "default_popup": "popup.html", "default_title": "Tabitat" },
   "side_panel": { "default_path": "sidepanel.html" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
-  // "chrome_url_overrides": { "newtab": "dashboard.html" }  ← only in the newtab flavor
+  "chrome_url_overrides": { "newtab": "dashboard.html" },
   "commands": {
     "open-search":        { "description": "Search tabs and workspaces", "suggested_key": { "default": "Ctrl+Shift+K", "mac": "Command+Shift+K" } },
     "next-workspace":     { "description": "Switch to next workspace",   "suggested_key": { "default": "Ctrl+Shift+Period", "mac": "Command+Shift+Period" } },
@@ -175,7 +172,8 @@ switch (they belong to the window, not the workspace).
   and are rebuildable from `storage.local` + `chrome.tabs.query`.
 - **Init barrier**: every handler awaits `ready()` which runs once per SW
   life: migrations (resumable), ops-journal replay, window reconciliation,
-  alarm repair (`alarms.getAll` → recreate missing).
+  alarm repair (`alarms.getAll` → recreate missing; also re-arms the one-shot
+  pomodoro alarm at `endsAt` when a running timer lost it).
 - Durable timing uses `chrome.alarms` (≥ 30 s; Chrome only enforces the
   floor on packaged installs — spike S5 — so the code never asks for less).
   Short debounces use
@@ -253,6 +251,13 @@ tracked in an implicit per-window **Unsorted** workspace (`ws:meta` with
 `windows.onRemoved` also moves the window's Unsorted tabs into
 `recentlyClosed` and keeps the named workspace intact (closed, not deleted).
 
+A window with no `windows:<id>` record at snapshot time (Chrome restored it
+late, or "Reopen closed window") first goes through `matchLateWindow`
+(`reconciler.ts`, called from `TabTracker.snapshotNow`): placeholder `w=` hint
+majority, else URL similarity against workspaces no window owns. Similarity
+needs ≥ 2 content tabs and a storage-only session generation taken first
+(no generation → no similarity match). No match → a new Unsorted workspace.
+
 ### 5.5 Startup reconciliation (Reconciler)
 Window ids change on browser restart. On `runtime.onStartup`/`onInstalled`:
 1. `windows.getAll({populate:true})`.
@@ -263,6 +268,24 @@ Window ids change on browser restart. On `runtime.onStartup`/`onInstalled`:
 3. Write `windows:<newId>`, drop stale `windows:*` entries, ensure no
    workspace is owned by two windows (second becomes Unsorted + warning).
 4. Only then take a session generation (never from an all-empty state).
+
+Heuristic matches are **tentative** (`WindowState`, `isTentative` in
+`core/model/types.ts`): the workspace's pre-match tabs are kept in
+`ws:prev:<id>` and `provisionalAt` is set. A similarity match of a *new* window
+id is `provisional` (the only state that raises the "Recovery available"
+banner); a placeholder-hint match, or a same-id window after a context reset
+whose content still matches its workspace, is `verifying` (same `ws:prev`
+handling, no banner). A user switch ends the tentative state, as does
+`tracker.expireTentative()` on the session-gen alarm once `PROVISIONAL_MS` has
+passed (clears both flags, releases `ws:prev`).
+
+**Unsorted sweep.** After a context reset, init calls
+`tracker.planUnsortedSweep()`: Unsorted workspaces no window owns are recorded
+in `storage.session` (`sweep:unsorted`, `{ dueAt, ids }`). On the session-gen
+alarm, `runUnsortedSweep()` (once `dueAt` has passed) moves those still
+unowned (and still Unsorted) to the trash, or deletes ones with nothing
+restorable, under lanes `[ws:index, ws:meta, trash]`. Unsorted workspaces
+created in the current browser session are never swept.
 
 ### 5.6 Session guard
 Alarm every 5 min + `windows.onRemoved` + before each switch: write
@@ -297,7 +320,18 @@ notes:<scope>           { content, updatedAt, rev }
 quicklinks              { items: QuickLink[], rev }
 trash                   { items: TrashItem[] }       30-day retention
 pomodoro                { phase, endsAt, round } | null
+ws:prev:<id>            { tabs, savedAt }   pre-match copy while a window's match is tentative
 ```
+
+`windows:<id>` may also carry `provisional?`, `verifying?` and `provisionalAt?`
+(§5.5). `storage.session` (rebuildable, lost on browser restart) holds:
+`epoch` (worker epoch), `sidepanel:open` (window ids with a connected side
+panel) and `sweep:unsorted` (`{ dueAt, ids }`, §5.5).
+
+The trash purge (alarm `trash-purge`, lanes `TRASH_PURGE_LANES`) also removes
+orphaned per-workspace `notes:<id>` / `todos:<id>` records once neither a live
+workspace nor a remaining trash item has that id
+(`removeOrphanScopedRecords`, `background/handlers.ts`).
 
 ```ts
 interface SavedTab { id: string; url: string; title: string; pinned: false; index: number;
@@ -329,6 +363,7 @@ type Commands = {
   "workspace.create":   { in: { name: string; color: Color; fromWindowId?: number }; out: WorkspaceMeta };
   "workspace.update":   { in: { id: string; patch: Partial<WorkspaceMeta>; expectedRev: number }; out: WorkspaceMeta };
   "workspace.delete":   { in: { id: string }; out: { trashId: string } };
+  "workspace.deleteAll": { in: {}; out: { workspaces: number } };   // all to trash; GLOBAL lane
   "workspace.switch":   { in: { windowId: number; workspaceId: string }; out: { skipped: SavedTab[] } };
   "workspace.open":     { in: { workspaceId: string; newWindow: true }; out: { windowId: number } };
   "tabs.park":          { in: { tabId: number; workspaceId: string }; out: void };
@@ -339,8 +374,15 @@ type Commands = {
   "backup.import":      { in: { file: unknown; mode: "replace"|"merge" }; out: ImportReport };
   "todo.*" | "note.*" | "quicklink.*" | "settings.*" | "pomodoro.*" | "trash.*": ...
   "op.status":          { in: { windowId: number }; out: SwitchOp | null };
+  "data.eraseAll":      { in: {}; out: null };                     // GLOBAL lane
 };
 ```
+
+`data.eraseAll` clears `storage.local` and `storage.session` (except `epoch`
+and `sidepanel:open`), writes default settings, and re-runs init via
+`Services.reinit()`; `storage.sync` is untouched. The worker cannot open
+IndexedDB for the wallpaper, so the calling page deletes that database
+afterwards (a documented UI exception to ADR-003).
 
 Messages are `{ type, payload, requestId }`; the router validates payloads
 with valibot, de-duplicates `requestId` for 30 s (idempotent retries),
@@ -391,21 +433,19 @@ failure scenario unit-testable by replaying stages.
 - Favicons via the `favicon` permission's local endpoint only.
 - `storage.sync` carries settings only; never tabs, notes, or todos.
 - Backup files are plain JSON; import validated and staged (§6).
+- Future: optional client-side-encrypted cloud backup/sync is a post-1.0
+  direction, not implemented — see `docs/adr/005-cloud-backup-and-sync.md`.
 
 ## 11. Delivery phases
 
 | Phase | Deliverable | Gate |
 |---|---|---|
-| 0 | This doc, ADR-001…004, triage, repo scaffold (WXT, Preact, Biome, Vitest, Playwright, CI), tag `phase-0` | Codex + Gemini review ✔ |
-| 1a | **Browser spike**: placeholder restore, alarm floor, SW kill mid-switch, `commands` activation, side panel open from popup. Results → `docs/SPIKE.md`; adjust §5 if needed | measured |
-| 1 | `core/` (schemas, migrations, switch planner, matcher), repository, CommandRouter, TabTracker, WorkspaceEngine, Reconciler, SessionGuard, export/import, dev popup to drive it; failure-injection tests around every destructive op | Codex + Gemini review; unit ≥ 90 % on core; injected-failure suite green |
-| 2 | Popup + side panel: workspaces CRUD, tab list, universal search, saved links, recently closed, recovery screen, shortcuts, badge | Review; Playwright smoke |
-| 3 | Suspension, duplicate detection, trash/undo, options page, settings sync, bookmarks import | Review |
-| 4 | Dashboard + newtab flavor: clock, search, quick links, todos, notes, pomodoro, theme/wallpaper, widget toggles; HTML export; backup reminder; perf CI gate | Review; budgets measured |
-| 5 | Onboarding, a11y, i18n, icons/store assets, `COMPATIBILITY.md` (fork matrix), README/CONTRIBUTING, release workflow, v1.0.0 | Final review |
-
-Each phase ends at a git tag `phase-N` (resumable checkpoint) and an
-update to `docs/PROGRESS.md`.
+| 0 | This doc, ADR-001…004 (ADR-005 added later, post-1.0 direction), repo scaffold (WXT, Preact, Biome, Vitest, Playwright, CI) | scaffold builds |
+| 1a | **Browser spike**: placeholder restore, alarm floor, SW kill mid-switch, `commands` activation, side panel open from popup. Results recorded in `tests/spike`; adjust §5 if needed | measured |
+| 1 | `core/` (schemas, migrations, switch planner, matcher), repository, CommandRouter, TabTracker, WorkspaceEngine, Reconciler, SessionGuard, export/import, dev popup to drive it; failure-injection tests around every destructive op |  unit ≥ 90 % on core; injected-failure suite green |
+| 2 | Popup + side panel: workspaces CRUD, tab list, universal search, saved links, recently closed, recovery screen, shortcuts, badge | tests green |
+| 3 | Suspension, duplicate detection, trash/undo, options page, settings sync, bookmarks import | tests green |
+| 4 | Dashboard + new tab override: clock, search, quick links, todos, notes, pomodoro, theme/wallpaper, widget toggles; HTML export; backup reminder; perf CI gate | tests green |
+| 5 | Onboarding, a11y, i18n, icons/store assets, `COMPATIBILITY.md` (fork matrix), README/CONTRIBUTING, release workflow, v1.0.0 | tests green |
 
 ## 12. Decisions on the v0 open questions
-See `docs/reviews/phase0-triage.md` rows 11, 1, 13, 7, 2, 12, 4/5/8, 10.

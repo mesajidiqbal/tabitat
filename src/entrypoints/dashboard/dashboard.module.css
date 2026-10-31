@@ -1,4 +1,4 @@
-/* Dashboard layout (docs/PHASE4.md §4, UI review): max 1100 px, centred, 24 px gutters, 1–3 columns. */
+/* Dashboard layout: max 1100 px, centred, 24 px gutters, 1–3 columns. */
 .page {
   min-height: 100vh;
   background-attachment: fixed;
@@ -18,7 +18,7 @@
   }
 }
 /*
- * Top bar (UI review C2.3–2.5): clock as text, search centred (max 560 px), Customize as a 32 px
+ * Top bar: clock as text, search centred (max 560 px), Customize as a 32 px
  * icon button. Named areas, so a hidden clock or search leaves no empty track; below 760 px the
  * clock and Customize share the first row and the search takes the second.
  */
@@ -116,7 +116,7 @@
   background: var(--bg-elev);
 }
 /*
- * Widget grid (UI review C2.6): 3 columns from 1040 px with the workspaces card spanning two,
+ * Widget grid: 3 columns from 1040 px with the workspaces card spanning two,
  * 2 columns from 720 px (workspaces takes the full row), 1 below. Saved order, no dense flow;
  * cards align to the top. Per-widget min-heights and matching skeletons: widgets.module.css.
  */

@@ -46,7 +46,7 @@ export function BackupBanner(p: {
     }
     setBusy(false);
   };
-  // Without the override the write needs the stored rev: never a guessed one (Gemini review).
+  // Without the override the write needs the stored rev: never a guessed one.
   const canTurnOff = p.onTurnOff !== undefined || settings !== undefined;
   const turnOff = async () => {
     if (p.onTurnOff) return p.onTurnOff();

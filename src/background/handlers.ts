@@ -18,10 +18,11 @@ import type {
   SavedTab,
   Settings,
   TodoList,
+  TrashItem,
   WorkspaceMeta,
   WorkspaceTabs,
 } from "../core/model/types";
-import { Keys, LIMITS } from "../core/model/types";
+import { DEFAULT_SETTINGS, KEY_PREFIX, Keys, LIMITS } from "../core/model/types";
 import {
   buildPlaceholderUrl,
   captureUrl,
@@ -76,13 +77,94 @@ function isPlainObject(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);
 }
 
+/**
+ * Lanes of a trash purge: the trash, plus the ws:meta lane its scoped-record sweep reads.
+ * Notes/todos of a workspace scope are written by `note.set` / `todo.set`, which check that the
+ * workspace exists inside the ws:meta lane too (recordLanes), or by global-lane commands
+ * (restore, import); deleting a workspace also holds ws:meta. So the existence check and the
+ * write of a scoped record cannot interleave with a delete + purge of that workspace.
+ */
+export const TRASH_PURGE_LANES: readonly string[] = [Lane.trash, Lane.wsMeta];
+
+/** Lanes of a note / todo write: its record, plus ws:meta for a workspace scope (see above). */
+export const recordLanes = (key: string, scope: string): string[] =>
+  scope === "global" ? [Lane.key(key)] : [Lane.key(key), Lane.wsMeta];
+
+/**
+ * `workspace.reorder`: `ids` is the order the page wants. Ids it names take the places those ids
+ * hold in the current index, in its order; ids it does not know (an Unsorted workspace created
+ * meanwhile) keep their place, and ids no longer in the index are dropped. So a page whose copy
+ * of the index is a little stale still reorders what it showed. Null when `ids` repeats an id.
+ */
+export function mergeOrder(current: readonly string[], ids: readonly string[]): string[] | null {
+  if (new Set(ids).size !== ids.length) return null;
+  const have = new Set(current);
+  const want = ids.filter((id) => have.has(id));
+  const named = new Set(want);
+  const out = [...current];
+  let k = 0;
+  for (let i = 0; i < out.length; i++) {
+    if (named.has(out[i] as string)) out[i] = want[k++] as string;
+  }
+  return out;
+}
+
+/**
+ * Notes and todos of a deleted workspace stay while its trash copy exists (a restore under the
+ * same id reattaches them). Once no live workspace (`ws:meta:<id>`) and no remaining workspace
+ * trash item has that id, they are unreachable: removed (they would otherwise linger and be
+ * exported in every backup). Sweeps every non-global scope, so orphans left by an older version
+ * go too. `remaining` is the trash after the purge. Returns the removed keys.
+ */
+export async function removeOrphanScopedRecords(
+  s: Services,
+  remaining: readonly TrashItem[],
+): Promise<string[]> {
+  const { repo } = s.ctx;
+  const keep = new Set<string>(["global"]);
+  for (const k of Object.keys(await repo.listRaw(KEY_PREFIX.wsMeta))) {
+    keep.add(k.slice(KEY_PREFIX.wsMeta.length));
+  }
+  // A workspace whose meta was quarantined (corrupt:ws:meta:<id>) is not known to be gone: its
+  // notes and todos stay until that copy is purged too.
+  for (const raw of Object.values(await repo.listRaw(BG_PREFIX.corrupt))) {
+    const key = (raw as { key?: unknown } | null)?.key;
+    if (typeof key === "string" && key.startsWith(KEY_PREFIX.wsMeta)) {
+      keep.add(key.slice(KEY_PREFIX.wsMeta.length));
+    }
+  }
+  for (const i of remaining) if (i.kind === "workspace") keep.add(i.meta.id);
+  const orphans: string[] = [];
+  for (const prefix of [KEY_PREFIX.notes, KEY_PREFIX.todos]) {
+    for (const k of Object.keys(await repo.listRaw(prefix))) {
+      if (!keep.has(k.slice(prefix.length))) orphans.push(k);
+    }
+  }
+  if (orphans.length > 0) await repo.remove(orphans);
+  return orphans;
+}
+
+/** Writes the trash after a purge, then removes what the purge left unreachable. */
+async function writePurgedTrash(s: Services, items: TrashItem[]): Promise<void> {
+  await s.ctx.repo.setMany({ [Keys.trash]: { items } });
+  await removeOrphanScopedRecords(s, items);
+}
+
+/**
+ * Alarm `trash-purge` (caller holds TRASH_PURGE_LANES): drops items past the retention. The
+ * orphan sweep runs even when nothing expired, so records an earlier purge failed to remove (it
+ * commits the trash first) still go.
+ */
 export async function purgeExpiredTrash(s: Services): Promise<number> {
   const { repo, ports } = s.ctx;
   const trash = await repo.getTrash();
   const cutoff = ports.now() - LIMITS.trashRetentionMs;
   const keep = trash.items.filter((i) => i.deletedAt >= cutoff);
-  if (keep.length === trash.items.length) return 0;
-  await repo.setMany({ [Keys.trash]: { items: keep } });
+  if (keep.length === trash.items.length) {
+    await removeOrphanScopedRecords(s, trash.items);
+    return 0;
+  }
+  await writePurgedTrash(s, keep);
   return trash.items.length - keep.length;
 }
 
@@ -101,6 +183,18 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
     scope === "global" || (await repo.getWorkspaceMeta(scope)) ? scope : "global";
   const scopeOrThrow = async (scope: string): Promise<void> => {
     if (scope !== "global") await metaOrThrow(scope);
+  };
+  /**
+   * A record write based on data that "Erase all data" has replaced since (its `installedAt`
+   * differs from the current meta's) would recreate an erased record: rejected. Writes without
+   * the token are not checked.
+   */
+  const sameInstallOrThrow = async (installedAt: number | undefined): Promise<void> => {
+    if (installedAt === undefined) return;
+    const meta = await repo.getMeta().catch(() => null);
+    if (meta && meta.installedAt !== installedAt) {
+      throw new RpcError("conflict", "the data was erased since this edit was made");
+    }
   };
 
   // ---------------------------------------------------------------- workspaces
@@ -142,12 +236,9 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
     S["workspace.reorder"],
     async (p) => {
       const cur = await repo.getWorkspaceIndex();
-      const a = [...cur].sort();
-      const b = [...p.ids].sort();
-      if (a.length !== b.length || a.some((x, i) => x !== b[i])) {
-        throw new RpcError("invalid", "ids must be a permutation of the current workspaces");
-      }
-      await repo.setMany({ [Keys.wsIndex]: p.ids });
+      const next = mergeOrder(cur, p.ids);
+      if (!next) throw new RpcError("invalid", "ids must not repeat a workspace");
+      if (next.some((x, i) => x !== cur[i])) await repo.setMany({ [Keys.wsIndex]: next });
       return null;
     },
     () => [Lane.wsIndex],
@@ -158,6 +249,13 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
     S["workspace.delete"],
     (p) => engine.deleteWorkspace(p.id),
     () => [Lane.wsIndex, Lane.wsMeta, Lane.trash],
+  );
+
+  router.register(
+    "workspace.deleteAll",
+    S["workspace.deleteAll"],
+    () => engine.deleteAllWorkspaces(),
+    () => [Lane.global],
   );
 
   router.register(
@@ -533,6 +631,7 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
     "todo.set",
     S["todo.set"],
     async (p) => {
+      await sameInstallOrThrow(p.installedAt);
       await scopeOrThrow(p.scope);
       const cur = await repo.getTodos(p.scope);
       const rev = cur?.rev ?? 0;
@@ -541,13 +640,14 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
       await repo.setMany({ [Keys.todos(p.scope)]: next });
       return { rev: next.rev };
     },
-    (p) => [Lane.key(Keys.todos(p.scope))],
+    (p) => recordLanes(Keys.todos(p.scope), p.scope),
   );
 
   router.register(
     "note.set",
     S["note.set"],
     async (p) => {
+      await sameInstallOrThrow(p.installedAt);
       await scopeOrThrow(p.scope);
       const cur = await repo.getNote(p.scope);
       const rev = cur?.rev ?? 0;
@@ -556,13 +656,14 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
       await repo.setMany({ [Keys.notes(p.scope)]: next });
       return next;
     },
-    (p) => [Lane.key(Keys.notes(p.scope))],
+    (p) => recordLanes(Keys.notes(p.scope), p.scope),
   );
 
   router.register(
     "quicklink.set",
     S["quicklink.set"],
     async (p) => {
+      await sameInstallOrThrow(p.installedAt);
       const cur = await repo.getQuickLinks();
       checkRev(cur.rev, p.expectedRev, "quick links");
       const next: QuickLinks = { items: p.items, rev: cur.rev + 1 };
@@ -702,18 +803,21 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
     async (p) => {
       const trash = await repo.getTrash();
       if (p.trashId === undefined) {
-        if (trash.items.length > 0) await repo.setMany({ [Keys.trash]: { items: [] } });
+        // Also when the trash is already empty: a retry removes what a failed sweep left.
+        if (trash.items.length > 0) await writePurgedTrash(s, []);
+        else await removeOrphanScopedRecords(s, []);
         return trash.items.length;
       }
       if (!trash.items.some((i) => i.id === p.trashId)) {
         throw new RpcError("not_found", `trash item ${p.trashId} not found`);
       }
-      await repo.setMany({
-        [Keys.trash]: { items: trash.items.filter((i) => i.id !== p.trashId) },
-      });
+      await writePurgedTrash(
+        s,
+        trash.items.filter((i) => i.id !== p.trashId),
+      );
       return 1;
     },
-    () => [Lane.trash],
+    () => [...TRASH_PURGE_LANES],
   );
 
   // ---------------------------------------------------------------- pomodoro
@@ -728,6 +832,57 @@ export function registerHandlers(router: CommandRouter, s: Services): void {
     S["op.status"],
     async (p) => engine.status(p.windowId) ?? (await repo.getOp(p.windowId)),
     () => [],
+  );
+
+  /**
+   * Erases every key of storage.local (the extension's own area: workspaces, tabs, index, window
+   * states, trash, recently closed, session generations, quarantine, todos, notes, quick links,
+   * pomodoro, reminders, sync status, meta, op journal, staged imports) and storage.session
+   * (except the worker epoch and the side panel list, which describe the running worker, not
+   * saved data), then writes default settings and a fresh meta (installedAt = now; `onboardedAt`
+   * is kept so the tour does not reopen) and re-runs init so alarms, the tracker and the
+   * reconciler start from the empty state. storage.sync is not touched; the dashboard's
+   * IndexedDB wallpaper is deleted by the calling page (the worker cannot open it).
+   */
+  router.register(
+    "data.eraseAll",
+    S["data.eraseAll"],
+    async () => {
+      if (engine.isAnyBusy() || (await repo.listOps()).length > 0) {
+        throw new RpcError("busy", "a workspace switch is pending; try again when it finishes");
+      }
+      const prev = await repo.getMeta().catch(() => null);
+      const sessionKeep = new Set<string>([Keys.epoch, BgKeys.sidePanelOpen]);
+      // Stop the tracker and the alarms first: no pending flush timer and no last-known write
+      // in flight may land after the wipe (queued lane tasks run after this one, against the
+      // re-initialized state).
+      s.tracker.reset();
+      await s.tracker.lkSettled();
+      for (const name of await ports.alarms.getAll()) await ports.alarms.clear(name);
+      await repo.remove(Object.keys(await repo.getAll()));
+      const sessionKeys = Object.keys(await ports.session.getAll()).filter(
+        (k) => !sessionKeep.has(k),
+      );
+      if (sessionKeys.length > 0) await ports.session.remove(sessionKeys);
+      await repo.setMany({ [Keys.settings]: structuredClone(DEFAULT_SETTINGS) });
+      // Migration v1 (init) fills the remaining first-run records: meta (installedAt = now),
+      // index, trash, quick links, ...; alarms are recreated and the tracker re-seeded from the
+      // live windows. Init runs un-laned (this task holds the global lane) as an attempt of the
+      // init barrier: when it fails, the worker is degraded and retries like a failed startup.
+      await s.reinit();
+      if (prev?.onboardedAt !== undefined) {
+        const fresh = await repo.getMeta();
+        if (fresh) await repo.setMany({ [Keys.meta]: { ...fresh, onboardedAt: prev.onboardedAt } });
+      }
+      // Reconciliation left every open window without a workspace: snapshot them now so each
+      // gets its Unsorted workspace at once (not at its next tab event).
+      for (const [id, st] of await repo.listWindowStates()) {
+        if (st.activeWorkspaceId !== null) continue;
+        await s.tracker.snapshotNow(id).catch((e) => ctx.log.warn("[tabitat] snapshot", id, e));
+      }
+      return null;
+    },
+    () => [Lane.global],
   );
 
   // ---------------------------------------------------------------- recovery screen

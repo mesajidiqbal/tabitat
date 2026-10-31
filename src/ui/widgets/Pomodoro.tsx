@@ -1,5 +1,5 @@
 /**
- * Pomodoro widget (docs/PHASE4.md §4): reads the `pomodoro` key, ticks every second from `endsAt`
+ * Pomodoro widget: reads the `pomodoro` key, ticks every second from `endsAt`
  * (no worker calls), Start / Stop / Skip -> pomodoro.start|stop|skip. With `docTitle` (the
  * dashboard) the page title shows "mm:ss · Tabitat" while running and is restored after.
  * The second tick pauses while the page is hidden (refreshed when it shows again); phase,

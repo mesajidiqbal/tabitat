@@ -1,5 +1,5 @@
 /**
- * Quick links (docs/PHASE4.md §4): favicon tiles, "+" adds, tile menu edits / moves / removes
+ * Quick links: favicon tiles, "+" adds, tile menu edits / moves / removes
  * (8 s Undo toast re-adds at the same place), drag reorder, cap LIMITS.quickLinks. Writes
  * `quicklink.set` (whole list, expectedRev) through useSyncedRecord. Tiles are one Tab stop
  * (roving focus); the form stays open with its values until the worker has the change, and
@@ -30,6 +30,7 @@ import {
   sortLinks,
   updateLink,
 } from "./quicklinks-logic";
+import { installedAtField } from "./records";
 import { useSyncedRecord } from "./useSyncedRecord";
 import s from "./widgets.module.css";
 
@@ -40,7 +41,8 @@ export function QuickLinksGrid({ compact }: WidgetProps) {
   const rec = useSyncedRecord<QuickLink[]>({
     id: Keys.quicklinks,
     stored: { value: store.quicklinks.value, rev: store.quicklinksRev.value },
-    write: (items, expectedRev) => send("quicklink.set", { items, expectedRev }).then((r) => r.rev),
+    write: (items, expectedRev) =>
+      send("quicklink.set", { items, expectedRev, ...installedAtField() }).then((r) => r.rev),
     reread: async () => {
       const raw = (await chrome.storage.local.get(Keys.quicklinks))[Keys.quicklinks];
       return { value: sanitizeQuickLinks(raw), rev: sanitizeRev(raw) };
@@ -53,7 +55,7 @@ export function QuickLinksGrid({ compact }: WidgetProps) {
   /** The form's change is waiting for the worker (a second Save is ignored). */
   const saving = useRef(false);
   const [drag, setDrag] = useState<{ id: string; over: string | null } | null>(null);
-  // The last tile went: focus the Add button (or the card title while the form is open) (C2.3).
+  // The last tile went: focus the Add button (or the card title while the form is open).
   const roving = useRoving(links.length, {
     onEmpty: () => {
       const root = document.querySelector<HTMLElement>('[data-widget="quicklinks"]');

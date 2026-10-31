@@ -18,7 +18,7 @@ export interface StoragePort {
 }
 
 /**
- * `chrome.storage.sync` (Phase 3 settings sync). Only the `settings` item is ever written
+ * `chrome.storage.sync` (settings sync). Only the `settings` item is ever written
  * (ARCHITECTURE §10). Some Chromium builds have no sync area: `available` is then false and every
  * call rejects.
  */

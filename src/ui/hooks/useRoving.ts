@@ -22,9 +22,9 @@ export interface RovingItem {
 export interface RovingOptions {
   /** ArrowUp on the first option (on the first visual row with `columns`), e.g. the search box. */
   onExitTop?: () => void;
-  /** The focused node left with the last one of the list: focus something else (C2.3). */
+  /** The focused node left with the last one of the list: focus something else. */
   onEmpty?: () => void;
-  /** Cards per visual row, read at keydown time: two-dimensional arrows (C3.3). */
+  /** Cards per visual row, read at keydown time: two-dimensional arrows. */
   columns?: () => number;
 }
 
@@ -123,7 +123,7 @@ export function useRoving(count: number, opts: RovingOptions = {}) {
   // The focused node left the DOM and took focus with it: the list shrank under it (a tab closed)
   // or it was replaced in place (a discarded tab gets a new id, so its row remounts). Focus the
   // node now at its index once the DOM has settled; when the list is now empty, `onEmpty` picks
-  // the target (C2.3). Runs after every render; a pending retry is rescheduled by the next render
+  // the target. Runs after every render; a pending retry is rescheduled by the next render
   // until something takes focus again.
   useEffect(() => {
     const gone = focused.current !== null && !focused.current.isConnected;

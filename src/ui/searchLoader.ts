@@ -1,6 +1,6 @@
 /**
  * The search engine (fuzzysort + the incremental index in search.ts) loaded off the first paint
- * of the popup and side panel (review C-S1, popup budget): `preloadSearch()` asks for it right
+ * of the popup and side panel: `preloadSearch()` asks for it right
  * after the first frame, and the first query asks too. Until it is in, `searchHits()` has no
  * hits and `searchReady()` is false (results show nothing rather than "No results"); an Enter
  * pressed in that window opens the first hit once the module has loaded.

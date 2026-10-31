@@ -1,4 +1,4 @@
-// Perf CI gate (docs/PHASE4.md §5, ARCHITECTURE §9): gzip sizes of each surface's JS/CSS in a
+// Perf CI gate (ARCHITECTURE §9): gzip sizes of each surface's JS/CSS in a
 // built extension directory. A surface's JS = the scripts and modulepreloads its HTML references
 // plus every chunk they statically import (transitively); dynamic `import()` chunks are lazy and
 // not counted per surface. Budgets apply to JS only; "total" = every .js file in the build.

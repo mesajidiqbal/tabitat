@@ -149,7 +149,7 @@ function liveUrlSet(window: LiveWindow, base: string): Set<string> {
 }
 
 /**
- * How many windows of a session generation (the "recovery hint", PHASE3 §1) no live window
+ * How many windows of a session generation (the "recovery hint") no live window
  * accounts for. A generation window counts when it has at least one non-blank tab and it is
  * neither (a) its workspace is now active in a live window (`ownedWorkspaces`) nor (b) assigned
  * a live window whose URL set is at least SIMILARITY_THRESHOLD similar to its own.

@@ -9,7 +9,6 @@
       "!**/.output",
       "!**/.output-*",
       "!**/.wxt",
-      "!**/.claude",
       "!**/node_modules",
       "!**/coverage",
       "!**/package-lock.json",

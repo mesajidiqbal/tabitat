@@ -1,5 +1,5 @@
 /**
- * Wallpaper presets and the device-local image (docs/PHASE4.md §0 exception): the image blob
+ * Wallpaper presets and the device-local image: the image blob
  * lives in IndexedDB (`tabitat` / `blobs` / `wallpaper`), never synced or backed up; the setting
  * only says `{ kind: "image", value: "idb:wallpaper#<ts>" }` (the stamp changes on every
  * replace, so every open dashboard sees a settings change and reloads the picture; a bare
@@ -77,21 +77,29 @@ export const effectiveDark = (theme: Settings["theme"], prefersDark: boolean): b
  * CSS `background` for a gradient / colour wallpaper (an image starts on the default). `auto`
  * (and an unknown preset, which falls back to it) resolves from `dark`, the effective theme.
  */
+/** The gradient preset a non-image wallpaper renders (unknown values: the default), or null for a colour. */
+function gradientName(wp: Wallpaper): string | null {
+  if (wp.kind === "color" && HEX.test(wp.value)) return null;
+  return Object.hasOwn(GRADIENTS, wp.value) ? wp.value : DEFAULT_SETTINGS.dashboard.wallpaper.value;
+}
+
 export function wallpaperBackground(wp: Wallpaper, dark = false): string {
-  if (wp.kind === "color" && HEX.test(wp.value)) return wp.value;
-  let name = Object.hasOwn(GRADIENTS, wp.value)
-    ? wp.value
-    : DEFAULT_SETTINGS.dashboard.wallpaper.value;
+  let name = gradientName(wp);
+  if (name === null) return wp.value;
   if (name === AUTO) name = dark ? AUTO_DARK : AUTO_LIGHT;
   return GRADIENTS[name] ?? "";
 }
 
-/** Theme-matched wallpaper: the top bar needs no scrim over it (its text is checked on both). */
+/**
+ * Theme-matched wallpaper: the top bar needs no scrim over it (its text is checked on both).
+ * Decided like the rendering: any non-image wallpaper that resolves to `auto` (also a stored
+ * `{ kind: "color", value: "auto" }` or an unknown value falling back to the default).
+ */
 export const isAutoWallpaper = (wp: Wallpaper): boolean =>
-  wp.kind === "gradient" && wp.value === AUTO;
+  wp.kind !== "image" && gradientName(wp) === AUTO;
 
 /**
- * Orphan check (Gemini review): once settings are loaded, a wallpaper that is not an image means
+ * Orphan check: once settings are loaded, a wallpaper that is not an image means
  * the stored blob is unused (replaced on this page, from another page or by sync) and can go.
  */
 export const shouldDropImageBlob = (ready: boolean, wp: Wallpaper): boolean =>

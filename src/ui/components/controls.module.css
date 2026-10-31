@@ -115,3 +115,14 @@
 .error > span {
   flex: 1;
 }
+.errorText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.errorText small {
+  font-size: 0.85em;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}

@@ -24,8 +24,8 @@ through the `send()` RPC), `op` (`op.status`),
 │ │ ⌕ Search tabs, workspaces, links…    │ │  focused on open; ⌘⇧K also opens popup here
 │ └──────────────────────────────────────┘ │
 │ Workspaces (3)                    + New  │  section headers: sentence case 12 px / 600 (CSS), count in a muted badge
-│ ● Work            12 tabs  ⟲ 2m   …      │  click = switch; … = open in new window / rename / color / delete
-│ ○ Research         7 tabs                │  (active one has ● and is first)
+│ ● Work            12 tabs  ⟲ 2m   …      │  click = switch; … = open in new window / move up / move down / rename / color / delete
+│ ○ Research         7 tabs                │  (stable `ws:index` order, named first then Unsorted; the active one is highlighted in place; keys 1–9 = the named ones in this order)
 │ ○ Personal         3 tabs                │
 │ Tabs in this window (12)                 │
 │ ▸ Group: Docs (3)                        │  tab groups collapsible, group color bar
@@ -49,7 +49,7 @@ Behaviour
   tabs into the new workspace, which becomes active here). The group is hidden
   when there is no window (dashboard); the workspace is then empty.
 - Delete workspace → immediate, with 8 s undo toast (trash.restore).
-- Keyboard: `/` focuses search, `1–9` switch to nth workspace when search
+- Keyboard: `/` focuses search, `1–9` switch to the Nth named workspace (stable order) when search
   is empty, `n` new workspace, `s` open / close side panel (the header button
   reads "Close side panel" while this window's panel is open; the worker
   publishes the open windows in `chrome.storage.session` `sidepanel:open`).
@@ -78,7 +78,7 @@ link); the recovery banner sits below the scroll area. Header has "Pin" hint rem
 Opens via toolbar button menu, popup button (`sidePanel.open` inside the click handler) or
 command `toggle-side-panel`.
 
-## Dashboard (`dashboard.html`; the new tab page of the newtab flavor)
+## Dashboard (`dashboard.html`; also the new tab page)
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
 │ 20:07            [⌕ Search tabs, workspaces, links…   /]        [⚙] │  top bar
@@ -153,7 +153,13 @@ command `toggle-side-panel`.
   folder" in each named workspace's menu (before Rename): creates Other bookmarks > Tabitat >
   <name> (suffix " (2)", … when taken; never merges), requests the optional `bookmarks`
   permission in the click, toasts "Saved N bookmarks to Tabitat/<name>".
-- Groups "Backup reminder", "Storage and trash", "Reset all settings".
+- Groups "Backup reminder", "Storage and trash", then "Delete" (after Storage, before Reset):
+  "Delete all workspaces" (`workspace.deleteAll`; inline confirm with the live count: "Move all N
+  workspaces to the trash? Open windows keep their tabs; the trash keeps them 30 days."; disabled
+  at 0) and "Erase all data" (`data.eraseAll`, then the page deletes the dashboard IndexedDB
+  database; inline confirm "Erase everything Tabitat stores on this device? This cannot be undone.
+  Export a backup first." with a link that focuses "Export backup"; hint that sync storage is
+  not erased). Both show a result line. Finally "Reset all settings".
 
 ## Badge
 Action badge text = first letter/emoji of the active workspace for the

@@ -22,7 +22,7 @@ browser. Tabitat has no account, no server and makes no network requests.
 - Side panel only: collapsible Todos, Notes and Pomodoro sections.
 - Banners for interrupted switches, an unrestored window after a restart, and the backup reminder.
 
-**Dashboard** (`dashboard.html`; also the new tab page in the "Tabitat New Tab" flavor)
+**Dashboard** (`dashboard.html`; also the new tab page)
 - Clock and greeting, universal search (when nothing matches, Enter searches the web with your
   browser's default search engine), quick links grid, workspace cards.
 - Todos and notes, global or per workspace; notes render a small markdown subset with no images.
@@ -72,17 +72,6 @@ Then load `.output/chrome-mv3` with **Load unpacked** as above.
 
 Requires Chrome (or another Chromium browser) 121 or later. See [COMPATIBILITY.md](COMPATIBILITY.md).
 
-### Two flavors: install only one
-
-| Flavor | Zip / build | Name | New tab page |
-|---|---|---|---|
-| Default | `tabitat-<version>.zip`, `npm run build` | Tabitat | not changed |
-| New tab | `tabitat-newtab-<version>.zip`, `npm run build:newtab` -> `.output-newtab/chrome-mv3` | Tabitat New Tab | replaced by the dashboard |
-
-They share one storage format and the same features; the new tab flavor only adds the new tab
-override ([ADR-004](docs/adr/004-newtab-build-flavor.md)). Install one of them, not both. In the
-default flavor the dashboard is still available from the popup and the side panel.
-
 ## Keyboard shortcuts
 
 | Action | Windows / Linux | macOS | Default |
@@ -112,15 +101,13 @@ Node 24 (`fnm use` reads `.node-version`) and npm. The e2e tests need Google Chr
 
 ```sh
 npm ci
-npm run dev            # launches Chrome with HMR (npm run dev:newtab for the other flavor)
+npm run dev            # launches Chrome with HMR
 npm run check          # lint + typecheck + unit tests (+ i18n check)
 npm run build && npm run e2e
 ```
 
-Scripts: `dev`, `dev:newtab`, `build`, `build:newtab`, `zip`, `zip:newtab`, `lint`, `format`,
-`typecheck`, `test`, `test:watch`, `e2e`, `budgets`, `i18n`, `assets`, `check`. The `:newtab`
-scripts set `TABITAT_FLAVOR=newtab` inline, which works in macOS/Linux shells; on Windows use
-WSL or set the variable first (PowerShell: `$env:TABITAT_FLAVOR="newtab"`). See
+Scripts: `dev`, `build`, `zip`, `lint`, `format`, `typecheck`, `test`, `test:watch`, `e2e`,
+`budgets`, `i18n`, `assets`, `check`. See
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
@@ -128,13 +115,11 @@ WSL or set the variable first (PowerShell: `$env:TABITAT_FLAVOR="newtab"`). See
 | Document | What it covers |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Design, data model, switch state machine, privacy rules |
-| [docs/adr/](docs/adr/) | Decision records (stack, placeholder restore, worker writes, new tab flavor, cloud backup direction) |
-| [docs/UI-SPEC.md](docs/UI-SPEC.md), [PHASE3](docs/PHASE3.md), [PHASE4](docs/PHASE4.md), [PHASE5](docs/PHASE5.md) | Per-phase specs |
-| [docs/SPIKE.md](docs/SPIKE.md) | Browser measurements that the design rests on |
+| [docs/adr/](docs/adr/) | Decision records (stack, placeholder restore, worker writes, new tab override, cloud backup direction) |
+| [docs/UI-SPEC.md](docs/UI-SPEC.md) | UI specification |
 | [docs/MANUAL-QA.md](docs/MANUAL-QA.md) | Release checklist for what automation cannot drive |
 | [docs/RELEASE.md](docs/RELEASE.md) | How a release is made |
 | [docs/I18N.md](docs/I18N.md) | Adding a locale |
-| [docs/reviews/](docs/reviews/) | Review findings and triage per phase |
 | [COMPATIBILITY.md](COMPATIBILITY.md), [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md) | Project policies and history |
 | [store/README.md](store/README.md) | Chrome Web Store listing text and assets |
 

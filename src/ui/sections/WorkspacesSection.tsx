@@ -57,7 +57,9 @@ export function WorkspacesSection(p: { variant: "popup" | "panel"; onExitTop?: (
           {t("new")}
         </button>
       </SectionHeader>
-      {newWorkspaceOpen.value && <WorkspaceForm onClose={() => (newWorkspaceOpen.value = false)} />}
+      {newWorkspaceOpen.value && (
+        <WorkspaceForm switchToNew onClose={() => (newWorkspaceOpen.value = false)} />
+      )}
       {list.length === 0 ? (
         ready && <EmptyState title={t("noWorkspacesTitle")} hint={t("noWorkspacesHint")} />
       ) : (
@@ -80,7 +82,7 @@ export function WorkspacesSection(p: { variant: "popup" | "panel"; onExitTop?: (
               elsewhere={own[m.id] !== undefined && own[m.id] !== w}
               tabCount={m.id === active ? liveCount : (tabs[m.id]?.tabs.length ?? 0)}
               savedAt={tabs[m.id]?.updatedAt}
-              shortcut={i < 9 ? i + 1 : undefined}
+              shortcut={m.kind !== "unsorted" && i < 9 ? i + 1 : undefined}
               disabled={busy.value}
               dropTab
             />

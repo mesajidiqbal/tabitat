@@ -1,6 +1,6 @@
 /**
  * Search + keyboard map shared by popup and side panel (UI-SPEC):
- *   /  focus search · 1–9 switch to the nth workspace (search empty) · n new workspace ·
+ *   /  focus search · 1–9 switch to the nth named workspace in list order (search empty) · n new workspace ·
  *   s open side panel (popup) · ↑↓ results / lists · Enter open · Esc clear, then close (popup).
  * Single-letter shortcuts apply when focus is not in a text field; digits also work in the
  * empty search box (the popup focuses it on open).
@@ -10,7 +10,7 @@ import { t } from "@/i18n";
 import { closePopup, newWorkspaceOpen, switchTo, toggleSidePanel, uiError } from "../actions";
 import { openFirstHit, openHit, preloadSearch, searchHits, searchReady } from "../searchLoader";
 import { WS_LIST_ID } from "../sections/WorkspacesSection";
-import { busy, workspaces } from "../store";
+import { busy, namedWorkspaces } from "../store";
 import { focusList } from "./useRoving";
 
 const editable = (el: EventTarget | null) =>
@@ -21,7 +21,7 @@ const editable = (el: EventTarget | null) =>
     el.tagName === "SELECT");
 
 export function switchNth(i: number): void {
-  const m = workspaces.peek()[i];
+  const m = namedWorkspaces.peek()[i];
   if (m) void switchTo(m.id);
 }
 

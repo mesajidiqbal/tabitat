@@ -5,7 +5,7 @@
  * shared read model (store.ts) is not needed.
  */
 import { useRef, useState } from "preact/hooks";
-import { t } from "@/i18n";
+import { type MsgKey, t } from "@/i18n";
 import { sendEnvelope } from "@/messaging/client";
 import type { ImportReport } from "@/messaging/commands";
 import c from "../components/controls.module.css";
@@ -25,6 +25,16 @@ const asRecord = (raw: unknown): Record<string, unknown> | null =>
     ? (raw as Record<string, unknown>)
     : null;
 
+const IMPORT_REASONS: Record<string, MsgKey> = {
+  apply_failed: "importReason_apply_failed",
+  legacy_staging: "importReason_legacy_staging",
+};
+/** Localized reason of a failed import; unknown values read as a generic line. */
+const importReason = (r: unknown): string =>
+  typeof r === "string" && Object.hasOwn(IMPORT_REASONS, r)
+    ? t(IMPORT_REASONS[r] as MsgKey)
+    : t("importReason_unknown");
+
 function FailedImport({ onResult }: { onResult: (r: Result) => void }) {
   const f = useStorageKey(IMPORT_FAILED_KEY, asRecord).value;
   if (!f) return null;
@@ -33,9 +43,10 @@ function FailedImport({ onResult }: { onResult: (r: Result) => void }) {
     <div class={`${s.notice} ${s.err}`} role="alert">
       <strong>{t("importFailedTitle")}</strong>
       <p>
-        {String(f.reason ?? "")} — {String(f.error ?? "")}
+        {importReason(f.reason)}
         {typeof f.at === "number" ? ` (${absTime(f.at)})` : ""}
       </p>
+      {typeof f.error === "string" && f.error !== "" && <p>{f.error}</p>}
       {f.partial === true && <p>{t("importPartial", applied.length)}</p>}
       {applied.length > 0 && <pre class={s.pre}>{applied.join("\n")}</pre>}
       <button

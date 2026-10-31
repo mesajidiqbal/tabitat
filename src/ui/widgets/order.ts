@@ -55,7 +55,7 @@ export function moveWidget(enabled: readonly WidgetId[], id: WidgetId, delta: -1
 }
 
 /**
- * The Customize panel's two lists (review C-U2): the top-row widgets as plain toggles in their
+ * The Customize panel's two lists: the top-row widgets as plain toggles in their
  * fixed order, and the grid cards (enabled in order, then the disabled ones) which reorder.
  */
 export function customizeGroups(enabled: readonly WidgetId[]): {

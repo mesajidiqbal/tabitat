@@ -1,6 +1,6 @@
 # ADR-002: Lazy restore uses extension placeholder pages, not create+discard
 
-Status: accepted (2026-10-30). Both reviewers flagged create+discard.
+Status: accepted (2026-10-30).
 
 Context: switching workspaces must open N tabs without loading N pages.
 `tabs.create` starts navigation immediately; `tabs.discard` can reject

@@ -40,7 +40,7 @@ export interface ImportReport {
   warnings: string[];
 }
 
-/** Phase 3: bookmarks import (docs/PHASE3.md §6). */
+/** bookmarks import. */
 export interface BookmarkEntry {
   /** Folder path from the root, e.g. ["Bookmarks bar", "Work"]. */
   path: string[];
@@ -63,12 +63,12 @@ export interface ImportBookmarksReport {
   workspaces: WorkspaceId[];
   warnings: string[];
 }
-/** Phase 4: HTML export result (docs/PHASE4.md §2). */
+/** HTML export result. */
 export interface HtmlExport {
   html: string;
   filename: string;
 }
-/** Phase 3: settings sync status (`sync:status` in storage.local). */
+/** settings sync status (`sync:status` in storage.local). */
 export interface SyncStatus {
   enabled: boolean;
   lastPushAt?: number;
@@ -92,6 +92,12 @@ export interface Commands {
   };
   "workspace.reorder": { in: { ids: WorkspaceId[] }; out: null };
   "workspace.delete": { in: { id: WorkspaceId }; out: { trashId: string } };
+  /**
+   * Moves every workspace (named and Unsorted, of every window) to the trash, like
+   * `workspace.delete` does for one, and detaches all windows (they keep their tabs and become
+   * Unsorted on the next tracker flush). `busy` while any switch runs. Notes and todos stay.
+   */
+  "workspace.deleteAll": { in: Record<string, never>; out: { workspaces: number } };
   "workspace.switch": {
     in: { windowId: number; workspaceId: WorkspaceId };
     /**
@@ -123,30 +129,51 @@ export interface Commands {
   "sidepanel.close": { in: { windowId: number }; out: null };
   "tabs.closeDuplicates": { in: { windowId?: number }; out: number };
   /**
-   * Discards one tab now (Phase 3). `invalid` when the tab is active, pinned, audible, already
+   * Discards one tab now. `invalid` when the tab is active, pinned, audible, already
    * discarded, a placeholder, or not http(s); `busy` while the window has a switch op.
    */
   "tabs.suspend": { in: { tabId: number }; out: null };
   "session.restore": { in: { generation: number }; out: { windowId: number } };
   "session.snapshotNow": { in: Record<string, never>; out: { generation: number } };
+  /**
+   * Erases everything Tabitat stores (storage.local, storage.session), restores default
+   * settings and re-runs first-run initialisation. Keeps `meta.onboardedAt`. Does not touch
+   * storage.sync or the dashboard's IndexedDB (the calling page deletes that afterwards).
+   * `busy` while a switch runs.
+   */
+  "data.eraseAll": { in: Record<string, never>; out: null };
   "backup.export": { in: Record<string, never>; out: BackupFile };
-  /** Netscape-bookmark HTML of every workspace (tabs + saved links) and quick links (Phase 4). */
+  /** Netscape-bookmark HTML of every workspace (tabs + saved links) and quick links. */
   "backup.exportHtml": { in: { stripQuery?: boolean }; out: HtmlExport };
   /** Same HTML format for one session generation (one folder per window). */
   "session.exportHtml": { in: { generation: number; stripQuery?: boolean }; out: HtmlExport };
   /** Snoozes the backup reminder banner. */
   "reminder.snooze": { in: { days: number }; out: null };
   "backup.import": { in: { file: unknown; mode: "replace" | "merge" }; out: ImportReport };
-  "todo.set": { in: { scope: Scope; items: Todo[]; expectedRev?: number }; out: { rev: number } };
-  "note.set": { in: { scope: Scope; content: string; expectedRev?: number }; out: Note };
-  "quicklink.set": { in: { items: QuickLink[]; expectedRev?: number }; out: { rev: number } };
+  /**
+   * Record writes. `installedAt`: the `meta.installedAt` the page read its copy under; a write
+   * that differs (the data was erased meanwhile) is rejected with `conflict`, so an edit queued
+   * before "Erase all data" cannot recreate a record after it.
+   */
+  "todo.set": {
+    in: { scope: Scope; items: Todo[]; expectedRev?: number; installedAt?: number };
+    out: { rev: number };
+  };
+  "note.set": {
+    in: { scope: Scope; content: string; expectedRev?: number; installedAt?: number };
+    out: Note;
+  };
+  "quicklink.set": {
+    in: { items: QuickLink[]; expectedRev?: number; installedAt?: number };
+    out: { rev: number };
+  };
   "settings.update": {
     in: { patch: Partial<Omit<Settings, "rev">>; expectedRev?: number };
     out: Settings;
   };
-  /** One pull-then-push of settings via storage.sync (Phase 3). `invalid` when sync is off. */
+  /** One pull-then-push of settings via storage.sync. `invalid` when sync is off. */
   "settings.syncNow": { in: Record<string, never>; out: SyncStatus };
-  /** Imports bookmark entries into quick links or workspaces as saved links or tabs (Phase 3, §6). */
+  /** Imports bookmark entries into quick links or workspaces as saved links or tabs. */
   "import.bookmarks": {
     in: { entries: BookmarkEntry[]; target: ImportTarget };
     out: ImportBookmarksReport;
@@ -159,14 +186,14 @@ export interface Commands {
   "op.status": { in: { windowId: number }; out: SwitchOp | null };
   /** Removes entries from `recovery:pending` (all when `opIds` is omitted). Returns how many. */
   "recovery.dismiss": { in: { opIds?: string[] }; out: number };
-  /** Removes the `recovery:hint` record (Phase 3). */
+  /** Removes the `recovery:hint` record. */
   "recovery.dismissHint": { in: Record<string, never>; out: null };
   /**
    * Deletes quarantined records (`corrupt:*`) and/or the `import:failed` record. `keys` omitted
    * = every `corrupt:*` key. Any other key is rejected. Returns how many keys were removed.
    */
   "system.purgeCorrupt": { in: { keys?: string[] }; out: number };
-  /** Marks the onboarding tour as done (`meta.onboardedAt`), Phase 5. */
+  /** Marks the onboarding tour as done (`meta.onboardedAt`). */
   "system.onboarded": { in: Record<string, never>; out: null };
   "system.ping": {
     in: Record<string, never>;

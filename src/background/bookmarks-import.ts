@@ -1,5 +1,5 @@
 /**
- * `import.bookmarks` (docs/PHASE3.md §6, worker side): plans with core's planBookmarkImport and
+ * `import.bookmarks`: plans with core's planBookmarkImport and
  * writes each import in ONE storage.local.set (atomic: nothing is half-written on failure).
  * Quick links: `quicklinks` with rev + 1 (same record `quicklink.set` writes); caller holds lane
  * `key:quicklinks`. Workspaces: ws:meta (links in `resources`, like `link.add`, or with `as: "tabs"` empty resources and the

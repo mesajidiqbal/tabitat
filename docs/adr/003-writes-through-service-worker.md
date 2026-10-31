@@ -1,6 +1,6 @@
 # ADR-003: All canonical writes go through serialized service-worker commands
 
-Status: accepted (2026-10-30). Both reviewers rejected direct UI writes.
+Status: accepted (2026-10-30).
 
 Context: `chrome.storage.local` has no compare-and-swap; concurrent
 read-modify-write from popup, side panel, dashboard and the worker would

@@ -1,4 +1,4 @@
-/** Bookmarks import (docs/PHASE3.md §6): permission, folder picker, destination, import. */
+/** Bookmarks import: permission, folder picker, destination, import. */
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { type Color, Keys } from "@/core/model/types";
 import { t } from "@/i18n";

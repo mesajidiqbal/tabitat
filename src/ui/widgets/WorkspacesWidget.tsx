@@ -1,5 +1,5 @@
 /**
- * Workspaces widget (docs/PHASE4.md §4, UI review C2.7/C2.8): cards (colour, name, status, tab
+ * Workspaces widget: cards (colour, name, status, tab
  * count) in a body that scrolls past 320 px. Workspaces open in another window (named ones and
  * other windows' Unsorted) form a second grid, "Other windows", after the rest; each grid has its
  * own roving tab stop and two-dimensional arrows. Click switches the window this page lives in
@@ -55,7 +55,7 @@ export function WorkspacesWidget({ compact }: WidgetProps) {
   const other = list.filter((m) => m.id !== active && elsewhere(m.id));
   const roving = useRoving(main.length, {
     onEmpty: () => focusFirst(cardTitleId("workspaces")),
-    // Cards wrap into columns: arrows move in two dimensions (C3.3).
+    // Cards wrap into columns: arrows move in two dimensions.
     columns: () => gridColumns(document.getElementById(DASH_WS_LIST_ID)),
   });
   const otherRoving = useRoving(other.length, {
@@ -63,11 +63,14 @@ export function WorkspacesWidget({ compact }: WidgetProps) {
     columns: () => gridColumns(document.getElementById(DASH_WS_OTHER_ID)),
   });
 
-  const cards = (metas: WorkspaceMeta[], item: (i: number) => RovingItem) =>
-    metas.map((m, i) => (
+  const cards = (metas: WorkspaceMeta[], item: (i: number) => RovingItem) => {
+    // Move up / down steps within the card's own group, so the card visibly moves.
+    const peers = metas.map((m) => m.id);
+    return metas.map((m, i) => (
       <WorkspaceRow
         key={m.id}
         meta={m}
+        peers={peers}
         item={item(i)}
         rowIndex={i + 1}
         active={m.id === active}
@@ -78,6 +81,7 @@ export function WorkspacesWidget({ compact }: WidgetProps) {
         card
       />
     ));
+  };
 
   const add = !adding && (
     <button

@@ -1,0 +1,1 @@
+function e(e){return e>=5&&e<12?`dashGreetingMorning`:e>=12&&e<17?`dashGreetingAfternoon`:e>=17&&e<22?`dashGreetingEvening`:`dashGreetingNight`}function t(e){let t=Math.max(0,Math.ceil(e/1e3)),n=Math.floor(t/60),r=t%60;return`${String(n).padStart(2,`0`)}:${String(r).padStart(2,`0`)}`}var n=e=>Math.max(50,6e4-e%6e4);export{e as n,n as r,t};

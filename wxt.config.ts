@@ -2,8 +2,6 @@ import preact from "@preact/preset-vite";
 import { defineConfig } from "wxt";
 import { REPO_URL } from "./src/ui/options/about";
 
-const isNewTab = process.env.TABITAT_FLAVOR === "newtab";
-
 const PROD_CSP =
   "script-src 'self'; object-src 'none'; connect-src 'none'; img-src 'self' data: chrome-extension:; style-src 'self'";
 // Dev only: connect-src is omitted so the HMR websocket works, and style-src allows the
@@ -14,7 +12,7 @@ const DEV_CSP =
 
 export default defineConfig({
   srcDir: "src",
-  outDir: isNewTab ? ".output-newtab" : ".output",
+  outDir: ".output",
   modules: [],
   vite: ({ command }) => ({
     plugins: [preact()],
@@ -31,7 +29,7 @@ export default defineConfig({
   },
   manifest: ({ command }) => ({
     // Listing strings come from public/_locales/<lang>/messages.json (docs/I18N.md).
-    name: isNewTab ? "__MSG_appNameNewTab__" : "__MSG_appName__",
+    name: "__MSG_appName__",
     description: "__MSG_appDescription__",
     homepage_url: REPO_URL,
     minimum_chrome_version: "121",
@@ -52,7 +50,7 @@ export default defineConfig({
     action: { default_title: "__MSG_actionTitle__" },
     side_panel: { default_path: "sidepanel.html" },
     options_ui: { page: "options.html", open_in_tab: true },
-    ...(isNewTab ? { chrome_url_overrides: { newtab: "dashboard.html" } } : {}),
+    chrome_url_overrides: { newtab: "dashboard.html" },
     commands: {
       "open-search": {
         description: "__MSG_cmdOpenSearch__",

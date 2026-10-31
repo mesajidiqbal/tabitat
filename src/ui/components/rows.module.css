@@ -144,7 +144,7 @@
 /*
  * Workspace cards (dashboard; the column grid is widgets.module.css `.wsGrid`). The accent bar is
  * an inset top border clipped by the card's radius (`overflow: hidden`; the row menu is
- * fixed-positioned, so it is not clipped). Title 14 px / 600, meta 12 px muted (C2.8).
+ * fixed-positioned, so it is not clipped). Title 14 px / 600, meta 12 px muted.
  */
 .card {
   height: auto;

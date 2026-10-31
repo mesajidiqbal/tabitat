@@ -9,7 +9,7 @@ import { send } from "@/messaging/client";
 import { RpcError } from "@/messaging/errors";
 import { showToast } from "./components/Toast";
 import { describeError, type ErrorDescription } from "./errors";
-import { activeWorkspaceId, busy, owners, sidePanelOpenHere, store } from "./store";
+import { activeWorkspaceId, busy, movable, owners, sidePanelOpenHere, store } from "./store";
 
 /** Inline error line (busy / conflict / limit / …) shown under the search box. */
 export interface UiErrorInfo {
@@ -126,7 +126,7 @@ export async function switchTo(workspaceId: string): Promise<boolean> {
   const res = await attempt(() => send("workspace.switch", { windowId: w, workspaceId }));
   store.pendingSwitch.value = null;
   if (res && res.skipped.length > 0) {
-    showToast({ message: plural(res.skipped.length, "skippedOne", "skippedMany") });
+    showToast({ message: plural(res.skipped.length, "savedAsLinksOne", "savedAsLinksMany") });
   }
   return res !== undefined;
 }
@@ -149,6 +149,30 @@ export function undoToast(message: string, trashId: string, name: string): void 
 export async function deleteWorkspace(id: string, name: string): Promise<void> {
   const res = await attempt(() => send("workspace.delete", { id }));
   if (res) undoToast(t("deletedWorkspace", name), res.trashId, name);
+}
+
+/**
+ * Moves the named workspace `id` one place up (-1) or down (+1) among the named ones (among
+ * those in `peers` when given: a dashboard card group, so the card visibly moves within it):
+ * `workspace.reorder` with the whole index, the two neighbours swapped (Unsorted ids stay put;
+ * the worker merges a stale index). Resolves true when the reorder was written.
+ */
+export async function moveWorkspace(
+  id: string,
+  dir: -1 | 1,
+  peers?: readonly string[],
+): Promise<boolean> {
+  const named = movable(peers);
+  const i = named.findIndex((m) => m.id === id);
+  const other = named[i + dir];
+  if (i < 0 || !other) return false;
+  const ids = [...store.index.peek()];
+  const a = ids.indexOf(id);
+  const b = ids.indexOf(other.id);
+  if (a < 0 || b < 0) return false;
+  ids[a] = other.id;
+  ids[b] = id;
+  return (await attempt(() => send("workspace.reorder", { ids }))) !== undefined;
 }
 
 export async function removeLink(workspaceId: string, linkId: string, title: string) {
